@@ -1,0 +1,20 @@
+
+# Maven
+target/
+
+# Java
+*.class
+
+# VS Code
+.vscode/
+*.code-workspace
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Archivos temporales
+*.tmp
