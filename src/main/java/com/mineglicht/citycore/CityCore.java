@@ -23,6 +23,7 @@ public final class CityCore extends JavaPlugin {
 
         if(moduleManager != null){
             moduleManager.disbleModules();
+            
         }
         
         getLogger().info("CITYCORE se ha detenido.");
