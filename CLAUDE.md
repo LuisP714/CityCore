@@ -3,10 +3,10 @@
 Plugin modular para Paper 26.3 (Minecraft 26.3), Java 25, Maven. Paquete raíz: `com.mineglicht.citycore`.
 
 ## Fuente de verdad
-- `docs/ESPECIFICACION_TECNICA_ALPHA.md` es la especificación técnica para programar: módulos, dependencias, contratos, claves de configuración y orden de implementación. Síguela y no inventes reglas que no estén ahí.
-- `docs/ANALISIS_DISEÑO_SISTEMA_CITYWARS.md` es el análisis funcional: explica el porqué de cada regla. Si contradice a la especificación técnica, manda la especificación técnica (por ejemplo, el territorio es un rectángulo, no un círculo).
+- `src/main/docs/ESPECIFICACION_TECNICA_ALPHA.md` es la especificación técnica para programar: módulos, dependencias, contratos, claves de configuración y orden de implementación. Síguela y no inventes reglas que no estén ahí.
+- `src/main/docs/ANALISIS_DISEÑO_SISTEMA_CITYWARS.md` es el análisis funcional: explica el porqué de cada regla. Si contradice a la especificación técnica, manda la especificación técnica (por ejemplo, el territorio es un rectángulo, no un círculo).
 - Si algo no está definido en la especificación (aparece en "Puntos pendientes" o "Decisiones pendientes"), no lo implementes como regla definitiva: pregunta o déjalo configurable y marcado como provisional.
-- El árbol de clases objetivo está en `docs/ARBOL_CLASES.md`. Créalo siguiendo ese árbol; si crees que hace falta una clase que no está, propónla antes de crearla.
+- El árbol de clases objetivo está en `src/main/docs/ARBOL_CLASES.md`. Créalo siguiendo ese árbol; si crees que hace falta una clase que no está, propónla antes de crearla.
 
 ## Forma de trabajar
 - Un paso a la vez. Antes de escribir código, explica en pocas líneas qué archivos vas a crear o cambiar y espera mi confirmación.
@@ -14,6 +14,7 @@ Plugin modular para Paper 26.3 (Minecraft 26.3), Java 25, Maven. Paquete raíz: 
 - Al terminar cada paso: `mvn -q package` debe compilar sin errores, y dime cómo probarlo en el servidor de pruebas.
 - Explícame las decisiones técnicas en lenguaje sencillo; estoy aprendiendo a desarrollar plugins.
 - No hagas commits ni cambies de rama sin que te lo pida.
+- Ramas y commits según `src/main/docs/git_workflow.md` y `src/main/docs/conventionals_commits.md`: se trabaja en `feature/*`, `fix/*` o `docs/*` creadas desde `develop`; los commits usan el formato `tipo: asunto` (tipo en inglés, asunto en español).
 
 ## Arquitectura
 - Cada sistema es un módulo (`CityModule`) con `api/` (interfaces, eventos, datos públicos) e `internal/` (implementación).
@@ -33,4 +34,4 @@ Plugin modular para Paper 26.3 (Minecraft 26.3), Java 25, Maven. Paquete raíz: 
 ## Estado
 Actualiza esta sección al terminar cada paso.
 - [x] CityCore.java, ModuleManager (registro e inicio de módulos), CoreModule
-- [ ] Paso 1 — CityModule y carga por dependencias
+- [x] Paso 1 — CityModule y carga por dependencias (rama `feature/module-loading`; `CoreModule` y `ModuleManager` movidos a `core/module/`)
