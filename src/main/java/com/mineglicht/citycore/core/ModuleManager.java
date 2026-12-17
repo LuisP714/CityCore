@@ -23,7 +23,7 @@ public class ModuleManager {
         }
     }
 
-    public void disbleModules(){
+    public void disableModules(){
         for(int i= modules.size() -1; i>=0; i--){
             modules.get(i).onDisable();
         }

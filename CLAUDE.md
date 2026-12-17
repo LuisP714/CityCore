@@ -1,0 +1,36 @@
+# CITYCORE — instrucciones para Claude Code
+
+Plugin modular para Paper 26.3 (Minecraft 26.3), Java 25, Maven. Paquete raíz: `com.mineglicht.citycore`.
+
+## Fuente de verdad
+- `docs/ESPECIFICACION_TECNICA_ALPHA.md` es la especificación técnica para programar: módulos, dependencias, contratos, claves de configuración y orden de implementación. Síguela y no inventes reglas que no estén ahí.
+- `docs/ANALISIS_DISEÑO_SISTEMA_CITYWARS.md` es el análisis funcional: explica el porqué de cada regla. Si contradice a la especificación técnica, manda la especificación técnica (por ejemplo, el territorio es un rectángulo, no un círculo).
+- Si algo no está definido en la especificación (aparece en "Puntos pendientes" o "Decisiones pendientes"), no lo implementes como regla definitiva: pregunta o déjalo configurable y marcado como provisional.
+- El árbol de clases objetivo está en `docs/ARBOL_CLASES.md`. Créalo siguiendo ese árbol; si crees que hace falta una clase que no está, propónla antes de crearla.
+
+## Forma de trabajar
+- Un paso a la vez. Antes de escribir código, explica en pocas líneas qué archivos vas a crear o cambiar y espera mi confirmación.
+- No reescribas `CityCore.java`, `CoreModule` ni `ModuleManager`: extiéndelos solo si hace falta y dime qué cambiaste.
+- Al terminar cada paso: `mvn -q package` debe compilar sin errores, y dime cómo probarlo en el servidor de pruebas.
+- Explícame las decisiones técnicas en lenguaje sencillo; estoy aprendiendo a desarrollar plugins.
+- No hagas commits ni cambies de rama sin que te lo pida.
+
+## Arquitectura
+- Cada sistema es un módulo (`CityModule`) con `api/` (interfaces, eventos, datos públicos) e `internal/` (implementación).
+- Ningún módulo importa el `internal/` de otro. Se comunican por las interfaces de `api/`, obtenidas del `ServiceRegistry`, y por eventos.
+- Cada sistema administra solo sus propios datos; los demás consultan su API o le piden operaciones.
+- `core/` es infraestructura compartida (módulos, servicios, config, storage, temporizadores, comandos, permisos).
+- Sistemas futuros que aún no existen (SYS-05 economía, SYS-06 progresión) se representan con stubs detrás de su interfaz.
+
+## Reglas técnicas
+- Ningún valor numérico de juego en el código: todo sale de `config.yml`, con las claves de la tabla "Configuración" de la especificación técnica. Los valores [definir] se ponen como valores de prueba marcados `# PROVISIONAL`.
+- Todo acceso a la base de datos (SQLite) se hace fuera del hilo principal de Bukkit, en el hilo de `DatabaseProvider`.
+- Los datos viven en memoria y se guardan de forma asíncrona cada pocos segundos y al desactivar el plugin.
+- Las APIs de Bukkit (mundo, entidades, jugadores) solo se tocan desde el hilo principal.
+- Código simple, comentado donde la lógica no sea obvia. Sin dependencias externas innecesarias.
+- Las pruebas unitarias van en `src/test/java`.
+
+## Estado
+Actualiza esta sección al terminar cada paso.
+- [x] CityCore.java, ModuleManager (registro e inicio de módulos), CoreModule
+- [ ] Paso 1 — CityModule y carga por dependencias
