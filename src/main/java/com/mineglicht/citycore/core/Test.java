@@ -1,12 +1,31 @@
 package com.mineglicht.citycore.core;
 
-public class Test implements CoreModule {
+import java.util.logging.Logger;
 
-    public void onEnable(){
-        System.out.println("[CITYCORE]>>>>TestModule iniciado<<<<");
+import com.mineglicht.citycore.core.module.CityModule;
+
+/** Módulo de prueba para comprobar en el servidor que el ModuleManager funciona. */
+public class Test implements CityModule {
+
+    // Paper avisa si un plugin escribe con System.out; se usa el logger del plugin.
+    private final Logger logger;
+
+    public Test(Logger logger) {
+        this.logger = logger;
     }
 
+    @Override
+    public String getId() {
+        return "test";
+    }
+
+    @Override
+    public void onEnable(){
+        logger.info(">>>>TestModule iniciado<<<<");
+    }
+
+    @Override
     public void onDisable(){
-        System.out.println("[CITYCORE]>>>>TestModule se ha detenido<<<<");
+        logger.info(">>>>TestModule se ha detenido<<<<");
     }
 }

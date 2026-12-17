@@ -32,6 +32,14 @@
             <version>26.3.build.255-stable</version>
             <scope>provided</scope>
         </dependency>
+
+        <!-- Pruebas unitarias: solo se usa al compilar las pruebas, no entra en el .jar -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.13.4</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -44,6 +52,12 @@
                     <release>25</release>
                     <encoding>UTF-8</encoding>
                 </configuration>
+            </plugin>
+            <plugin>
+                <!-- Ejecuta las pruebas de src/test/java durante mvn package -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.3</version>
             </plugin>
         </plugins>
     </build>
