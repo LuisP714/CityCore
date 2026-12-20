@@ -21,6 +21,12 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
   - `AsyncSaver`: cada `storage.save-interval` segundos cada módulo entrega, en el hilo principal, una copia solo de lo que cambió, y todo se escribe en una única transacción. Si no hay cambios no se accede a la base de datos; si el guardado anterior no terminó, el ciclo se salta; si falla, los datos vuelven a quedar pendientes.
   - El hilo principal solo espera a la base de datos al arrancar (abrir, migrar, cargar) y al apagar (último guardado).
 - Los temporizadores guardan su tiempo restante para sobrevivir a reinicios.
+- Temporizadores (`core/timer/PersistentTimerService`):
+  - Un reloj del plugin que solo avanza con el servidor encendido y mide tiempo real (no ticks). Cada temporizador guarda en qué momento de ese reloj vence; así conserva su tiempo restante tras un reinicio.
+  - Una única comprobación por segundo (precisión de 1 s) mira el siguiente en vencer; no hay una tarea por temporizador.
+  - Los módulos registran en su `onEnable` qué hacer al vencer cada tipo (`registerHandler`); la acción se ejecuta en el hilo principal. Si un tipo no tiene acción, se avisa en la consola y el temporizador se descarta.
+  - Persistentes (p. ej. recuperación tras un asedio): sus filas se escriben solo al crear, cancelar o vencer, y el reloj (una fila) en cada ciclo de guardado solo si hay alguno activo. No persistentes (temporizadores de asedio, que se cancelan al reiniciar): solo en memoria, sin acceso a la base de datos.
+  - Tablas del módulo `core`: `core_timers` y `core_state`. Si el servidor se cae sin apagarse, se pierden como mucho `storage.save-interval` segundos del reloj (el temporizador dura ese tiempo de más).
 - Eliminar una ciudad: cada módulo implementa `deleteCityData(cityId)` y `verify(cityId)`. SYS-01 las ejecuta todas y solo da la eliminación por completada si todas verifican.
 - Comandos bajo `/cc`; cada módulo registra sus subcomandos. Permisos por nodo y registro de auditoría de operaciones administrativas.
 

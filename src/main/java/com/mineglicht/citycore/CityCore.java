@@ -11,6 +11,7 @@ import com.mineglicht.citycore.core.service.ServiceRegistry;
 import com.mineglicht.citycore.core.storage.AsyncSaver;
 import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
+import com.mineglicht.citycore.core.timer.PersistentTimerService;
 
 public final class CityCore extends JavaPlugin {
     private ModuleManager moduleManager;
@@ -46,6 +47,13 @@ public final class CityCore extends JavaPlugin {
             saver = new AsyncSaver(database, getLogger(), task -> getServer().getScheduler().runTask(this, task));
             services.register(AsyncSaver.class, saver);
 
+            // Temporizadores: se cargan antes de los módulos para que estos puedan consultarlos.
+            PersistentTimerService timers =
+                    new PersistentTimerService(database, migrations, getLogger(), System::nanoTime);
+            timers.load();
+            services.register(PersistentTimerService.class, timers);
+            saver.register("core.timers", timers);
+
             //>>>> REGISTRA LOS MODULOS <<<<
             moduleManager.registerModule(new Test(getLogger()));
             //         >>>>><<<<
@@ -59,6 +67,10 @@ public final class CityCore extends JavaPlugin {
             }
             long ticks = saveInterval * 20L;
             getServer().getScheduler().runTaskTimer(this, saver::saveNow, ticks, ticks);
+
+            // Comprobación de temporizadores una vez por segundo (después de activar los
+            // módulos: ya registraron qué hacer cuando vence cada tipo).
+            getServer().getScheduler().runTaskTimer(this, timers::tick, 20L, 20L);
         } catch (RuntimeException e) {
             // Falta una dependencia, hay un ciclo o un módulo falló al iniciar:
             // mostramos el motivo y desactivamos el plugin en vez de dejarlo a medias.
