@@ -5,6 +5,10 @@ import java.util.logging.Level;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.mineglicht.citycore.core.Test;
+import com.mineglicht.citycore.core.admin.AuditLog;
+import com.mineglicht.citycore.core.command.CcCommand;
+import com.mineglicht.citycore.core.command.CommandRegistry;
+import com.mineglicht.citycore.core.command.ReloadCommand;
 import com.mineglicht.citycore.core.config.ConfigManager;
 import com.mineglicht.citycore.core.module.ModuleManager;
 import com.mineglicht.citycore.core.service.ServiceRegistry;
@@ -53,6 +57,19 @@ public final class CityCore extends JavaPlugin {
             timers.load();
             services.register(PersistentTimerService.class, timers);
             saver.register("core.timers", timers);
+
+            // Auditoría de operaciones de administración (se guarda por lotes con el AsyncSaver).
+            AuditLog audit = new AuditLog(migrations, getLogger(), System::currentTimeMillis);
+            audit.load();
+            services.register(AuditLog.class, audit);
+            saver.register("core.audit", audit);
+
+            // Comandos: /cc consulta el registro en cada uso; los módulos añaden sus
+            // subcomandos en su onEnable con services.get(CommandRegistry.class).register(...).
+            CommandRegistry commands = new CommandRegistry();
+            services.register(CommandRegistry.class, commands);
+            commands.register(new ReloadCommand(config, audit));
+            registerCommand(CcCommand.LABEL, "Comandos de CityCore", new CcCommand(commands, getLogger()));
 
             //>>>> REGISTRA LOS MODULOS <<<<
             moduleManager.registerModule(new Test(getLogger()));

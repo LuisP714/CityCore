@@ -20,7 +20,8 @@ com.mineglicht.citycore
 │   ├── command/
 │   │   ├── CcCommand                     raíz /cc
 │   │   ├── SubCommand                    interfaz de subcomandos
-│   │   └── CommandRegistry               cada módulo registra los suyos
+│   │   ├── CommandRegistry               cada módulo registra los suyos
+│   │   └── ReloadCommand                 /cc reload: recarga config.yml
 │   ├── admin/AdminPermission, AuditLog   permisos y registro de operaciones admin
 │   └── deletion/CityDataParticipant      interfaz: deleteCityData(cityId), verify(cityId)
 │

@@ -29,6 +29,13 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
   - Tablas del módulo `core`: `core_timers` y `core_state`. Si el servidor se cae sin apagarse, se pierden como mucho `storage.save-interval` segundos del reloj (el temporizador dura ese tiempo de más).
 - Eliminar una ciudad: cada módulo implementa `deleteCityData(cityId)` y `verify(cityId)`. SYS-01 las ejecuta todas y solo da la eliminación por completada si todas verifican.
 - Comandos bajo `/cc`; cada módulo registra sus subcomandos. Permisos por nodo y registro de auditoría de operaciones administrativas.
+- Comandos (`core/command`):
+  - `/cc` es un `BasicCommand` de Paper registrado desde el código (no va en `plugin.yml`). Busca el subcomando en `CommandRegistry`, comprueba su permiso y lo ejecuta; un error dentro de un subcomando se registra en la consola y el jugador recibe un aviso.
+  - Cada módulo registra sus `SubCommand` en su `onEnable` (nombre en minúsculas y sin espacios, único; `help` está reservado). `/cc` y `/cc help` listan solo los subcomandos que el jugador puede usar; el autocompletado también los filtra.
+  - `/cc reload` (`citycore.admin.reload`) recarga `config.yml`; si el archivo tiene un error, se mantiene la configuración anterior. Por eso los módulos leen los valores de `ConfigManager` cuando los usan, sin copiarlos al arrancar.
+- Administración (`core/admin`):
+  - Nodos **provisionales** (la sintaxis y los niveles de acceso están pendientes): `citycore.<subcomando>` para jugadores y `citycore.admin.<operación>` para administración, declarados en `plugin.yml` con `default: op`.
+  - `AuditLog`: cada operación administrativa se registra con fecha, autor (nombre y UUID, o `CONSOLA`), acción y detalles. Se muestra en la consola con el prefijo `[Auditoría]` y se guarda en la tabla `core_audit` por lotes, con el ciclo del `AsyncSaver`; sin entradas nuevas no se accede a la base de datos. La retención (borrar entradas antiguas) está pendiente: en Alpha no se borra nada.
 
 ## Módulos
 

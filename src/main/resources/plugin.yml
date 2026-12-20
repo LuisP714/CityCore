@@ -5,3 +5,15 @@ api-version: '26.3'
 
 description: Modular city management system.
 author: Mineglicht
+
+# Permisos (PROVISIONAL: la sintaxis y los niveles de acceso están pendientes en la especificación).
+# citycore.<subcomando> = comandos de jugador; citycore.admin.<operación> = administración.
+permissions:
+  citycore.admin.*:
+    description: Todas las operaciones de administración de CityCore.
+    default: op
+    children:
+      citycore.admin.reload: true
+  citycore.admin.reload:
+    description: Recargar config.yml con /cc reload.
+    default: op

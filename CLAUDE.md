@@ -39,5 +39,5 @@ Actualiza esta sección al terminar cada paso.
 - [x] Paso 1.3 — ConfigManager (rama `feature/config-manager`; se obtiene del ServiceRegistry; `/cc reload` llega en 1.6)
 - [x] Paso 1.4 — Storage: DatabaseProvider, Repository, MigrationRunner, AsyncSaver (rama `feature/storage`; driver SQLite de Paper, verificado en el servidor)
 - [x] Paso 1.5 — PersistentTimerService (rama `feature/persistent-timers`; reloj del plugin, temporizadores persistentes y no persistentes, comprobación cada segundo)
-- [ ] Paso 1.6 — Comandos (/cc) y administración (permisos, auditoría)
+- [x] Paso 1.6 — Comandos (/cc) y administración (rama `feature/command-system`; `CommandRegistry` en el ServiceRegistry, `/cc reload`, nodos de permiso provisionales, `AuditLog` por lotes)
 - [ ] Paso 1.7 — CityDataParticipant
