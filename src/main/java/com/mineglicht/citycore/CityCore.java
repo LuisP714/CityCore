@@ -5,6 +5,7 @@ import java.util.logging.Level;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.mineglicht.citycore.core.Test;
+import com.mineglicht.citycore.core.config.ConfigManager;
 import com.mineglicht.citycore.core.module.ModuleManager;
 import com.mineglicht.citycore.core.service.ServiceRegistry;
 
@@ -20,6 +21,15 @@ public final class CityCore extends JavaPlugin {
         moduleManager=new ModuleManager(getLogger()); //CREAR EL ADMINISTRADOR DE MODULOS
 
         try {
+            // Configuración antes que los módulos: los módulos leen sus valores en onLoad/onEnable.
+            // Se usa ConfigManager y no getConfig() de Bukkit, para tener errores claros.
+            ConfigManager config = new ConfigManager(
+                    getDataFolder().toPath().resolve("config.yml"),
+                    () -> getResource("config.yml"));
+            config.load();
+            services.register(ConfigManager.class, config);
+            getLogger().info("Configuración cargada (config.yml).");
+
             //>>>> REGISTRA LOS MODULOS <<<<
             moduleManager.registerModule(new Test(getLogger()));
             //         >>>>><<<<

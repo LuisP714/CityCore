@@ -1,0 +1,37 @@
+# ============================================================
+#  CITYCORE - config.yml
+#  Claves según la tabla "Configuración" de docs/ESPECIFICACION_TECNICA_ALPHA.md.
+#  Los valores marcados PROVISIONAL son de prueba: se ajustarán en la Alpha.
+#  Usa espacios, nunca tabuladores.
+# ============================================================
+
+territory:
+  # Tamaño inicial del territorio de una ciudad, en bloques.
+  initial-width: 50            # PROVISIONAL
+  initial-length: 50           # PROVISIONAL
+  # Ancho y largo máximos del territorio según el nivel de la ciudad.
+  max-size-per-level:          # PROVISIONAL
+    1: { width: 100, length: 100 }
+    2: { width: 150, length: 150 }
+    3: { width: 200, length: 200 }
+  # Distancia mínima entre territorios de ciudades distintas, en bloques.
+  min-distance: 0
+
+expansion:
+  # Máximo de bloques que se pueden ampliar con un solo /cc expand.
+  max-per-command: 16          # PROVISIONAL
+  # Precio por cada bloque de superficie nueva.
+  price-per-block: 8           # PROVISIONAL
+
+# Probabilidades, cantidades, requisitos y costes de JP.
+# Pendiente: la estructura se define en el paso 3 (jp).
+jp: {}
+
+siege:
+  # Duración del temporizador de ataque, en segundos.
+  attack-timer: 600
+  # Duración de la vulnerabilidad tras morir el Gólem principal, en segundos.
+  vulnerability: 300           # PROVISIONAL
+  # Recuperación (cooldown) según quién gane el asedio, en segundos.
+  cooldown-defenders-win: 3600 # PROVISIONAL
+  cooldown-attackers-win: 7200 # PROVISIONAL
