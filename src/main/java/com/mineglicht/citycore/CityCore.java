@@ -4,12 +4,14 @@ import java.util.logging.Level;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
+import com.mineglicht.citycore.cities.internal.CitiesModule;
 import com.mineglicht.citycore.core.admin.AuditLog;
 import com.mineglicht.citycore.core.command.CcCommand;
 import com.mineglicht.citycore.core.command.CommandRegistry;
 import com.mineglicht.citycore.core.command.ReloadCommand;
 import com.mineglicht.citycore.core.config.ConfigManager;
 import com.mineglicht.citycore.core.deletion.CityDataRegistry;
+import com.mineglicht.citycore.core.message.MessageService;
 import com.mineglicht.citycore.core.module.ModuleManager;
 import com.mineglicht.citycore.core.service.ServiceRegistry;
 import com.mineglicht.citycore.core.storage.AsyncSaver;
@@ -43,6 +45,13 @@ public final class CityCore extends JavaPlugin {
             services.register(ConfigManager.class, config);
             getLogger().info("Configuración cargada (config.yml).");
 
+            // Mensajes para el jugador (messages.yml, formato MiniMessage).
+            MessageService messages = new MessageService(
+                    getDataFolder().toPath().resolve("messages.yml"),
+                    () -> getResource("messages.yml"), getLogger());
+            messages.load();
+            services.register(MessageService.class, messages);
+
             // Base de datos: un hilo propio; los módulos la usan desde sus repositorios.
             database = new DatabaseProvider(
                     getDataFolder().toPath().resolve(config.getString("storage.file")), getLogger());
@@ -71,8 +80,8 @@ public final class CityCore extends JavaPlugin {
             // subcomandos en su onEnable con services.get(CommandRegistry.class).register(...).
             CommandRegistry commands = new CommandRegistry();
             services.register(CommandRegistry.class, commands);
-            commands.register(new ReloadCommand(config, audit));
-            registerCommand(CcCommand.LABEL, "Comandos de CityCore", new CcCommand(commands, getLogger()));
+            commands.register(new ReloadCommand(config, audit, messages));
+            registerCommand(CcCommand.LABEL, "Comandos de CityCore", new CcCommand(commands, getLogger(), messages));
 
             // Eliminación de ciudades: cada módulo con datos de ciudad se apunta aquí en su onEnable.
             services.register(CityDataRegistry.class, new CityDataRegistry());
@@ -83,6 +92,11 @@ public final class CityCore extends JavaPlugin {
             moduleManager.registerModule(new ProgressionModule(services, getLogger()));
             // Integración con Residence (adaptador provisional hasta tener el .jar de Residence).
             moduleManager.registerModule(new ResidenceModule(services, getLogger()));
+            // Ciudades (SYS-01). Recibe el plugin (tareas repetidas: bordes con partículas),
+            // cómo ejecutar en el hilo principal y cómo lanzar eventos.
+            moduleManager.registerModule(new CitiesModule(services, getLogger(), this,
+                    task -> getServer().getScheduler().runTask(this, task),
+                    getServer().getPluginManager()::callEvent));
             //         >>>>><<<<
 
             moduleManager.enableModules(); //INICIALIZAR LOS MODULOS REGISTRADOS

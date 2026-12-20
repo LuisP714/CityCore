@@ -5,8 +5,7 @@ import org.bukkit.command.CommandSender;
 /**
  * Nodos de permiso de CityCore.
  *
- * PROVISIONAL: la especificación deja pendientes la sintaxis y los niveles de
- * acceso de los comandos administrativos. Por ahora:
+ * Dos niveles de acceso (especificación, "Administración"):
  * - citycore.&lt;subcomando&gt;        → comandos de jugador
  * - citycore.admin.&lt;operación&gt;   → operaciones de administración (por defecto solo OP, ver plugin.yml)
  */

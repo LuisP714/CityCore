@@ -132,10 +132,18 @@ class ConfigManagerTest {
         ConfigManager manager = new ConfigManager(folder.resolve("config.yml"), real);
         manager.load();
 
+        manager.getInt("storage.save-interval");
+        manager.getString("storage.file");
+        manager.getInt("cities.max-cities");
+        manager.getInt("cities.capacity");
+        manager.getInt("cities.deletion-timeout");
         manager.getInt("territory.initial-width");
         manager.getInt("territory.initial-length");
         assertFalse(manager.getSection("territory.max-size-per-level").getKeys(false).isEmpty());
         manager.getInt("territory.min-distance");
+        manager.getBoolean("territory.outline.show-on-change");
+        manager.getInt("territory.outline.duration");
+        manager.getInt("territory.outline.spacing");
         manager.getInt("expansion.max-per-command");
         manager.getDouble("expansion.price-per-block");
         manager.getSection("jp");

@@ -10,11 +10,11 @@ import java.util.logging.Logger;
 import org.bukkit.command.CommandSender;
 
 import com.mineglicht.citycore.core.admin.AdminPermission;
+import com.mineglicht.citycore.core.message.MessageService;
 
 import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.NamedTextColor;
+
 
 /**
  * Comando raíz /cc. No hace nada por sí mismo: busca el subcomando en el
@@ -29,10 +29,12 @@ public class CcCommand implements BasicCommand {
 
     private final CommandRegistry registry;
     private final Logger logger;
+    private final MessageService messages;
 
-    public CcCommand(CommandRegistry registry, Logger logger) {
+    public CcCommand(CommandRegistry registry, Logger logger, MessageService messages) {
         this.registry = registry;
         this.logger = logger;
+        this.messages = messages;
     }
 
     @Override
@@ -45,13 +47,12 @@ public class CcCommand implements BasicCommand {
 
         Optional<SubCommand> found = registry.find(args[0]);
         if (found.isEmpty()) {
-            sender.sendMessage(Component.text("Subcomando desconocido. Usa /cc help.", NamedTextColor.RED));
+            messages.send(sender, "command.unknown");
             return;
         }
         SubCommand command = found.get();
         if (!AdminPermission.has(sender, command.getPermission())) {
-            sender.sendMessage(Component.text("No tienes permiso para usar /cc " + command.getName() + ".",
-                    NamedTextColor.RED));
+            messages.send(sender, "command.no-permission", "command", command.getName());
             return;
         }
 
@@ -61,8 +62,7 @@ public class CcCommand implements BasicCommand {
         } catch (RuntimeException e) {
             // Un fallo en un subcomando no debe dejar al jugador sin respuesta.
             logger.log(Level.SEVERE, "Error al ejecutar /cc " + command.getName() + ".", e);
-            sender.sendMessage(Component.text("Ocurrió un error interno. Avisa a un administrador.",
-                    NamedTextColor.RED));
+            messages.send(sender, "command.internal-error");
         }
     }
 
@@ -83,15 +83,20 @@ public class CcCommand implements BasicCommand {
 
     private void sendHelp(CommandSender sender) {
         List<SubCommand> available = registry.available(sender::hasPermission);
-        sender.sendMessage(Component.text("CityCore — comandos disponibles:", NamedTextColor.GOLD));
+        messages.send(sender, "help.header");
         if (available.isEmpty()) {
-            sender.sendMessage(Component.text("  (ninguno)", NamedTextColor.GRAY));
+            messages.send(sender, "help.empty");
             return;
         }
         for (SubCommand command : available) {
             String usage = command.getUsage().isEmpty() ? "" : " " + command.getUsage();
-            sender.sendMessage(Component.text("  /cc " + command.getName() + usage, NamedTextColor.YELLOW)
-                    .append(Component.text(" — " + command.getDescription(), NamedTextColor.GRAY)));
+            // La descripción se puede cambiar en messages.yml (help.commands.<nombre>);
+            // si no está, se usa la del código.
+            String descriptionKey = "help.commands." + command.getName();
+            Object description = messages.has(descriptionKey) ? messages.get(descriptionKey)
+                    : command.getDescription();
+            messages.send(sender, "help.entry", "command", command.getName(), "usage", usage,
+                    "description", description);
         }
     }
 }

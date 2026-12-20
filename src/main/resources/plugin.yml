@@ -6,14 +6,50 @@ api-version: '26.3'
 description: Modular city management system.
 author: Mineglicht
 
-# Permisos (PROVISIONAL: la sintaxis y los niveles de acceso están pendientes en la especificación).
-# citycore.<subcomando> = comandos de jugador; citycore.admin.<operación> = administración.
+# Permisos: dos niveles (especificación, "Administración").
+# citycore.<comando> = jugador (todos por defecto); citycore.admin.<comando> = administración (solo OP).
 permissions:
+  citycore.info:
+    description: Ver la información de una ciudad con /cc info.
+    default: true
+  citycore.list:
+    description: Ver la lista de ciudades con /cc list.
+    default: true
+  citycore.expand:
+    description: Ampliar el territorio de tu ciudad con /cc expand.
+    default: true
+  citycore.border:
+    description: Ver el borde de una ciudad con /cc border.
+    default: true
   citycore.admin.*:
     description: Todas las operaciones de administración de CityCore.
     default: op
     children:
       citycore.admin.reload: true
+      citycore.admin.create: true
+      citycore.admin.delete: true
+      citycore.admin.setstate: true
+      citycore.admin.setspawn: true
+      citycore.admin.setspecialization: true
+      citycore.admin.expand: true
   citycore.admin.reload:
     description: Recargar config.yml con /cc reload.
+    default: op
+  citycore.admin.create:
+    description: Crear ciudades con /cc create.
+    default: op
+  citycore.admin.delete:
+    description: Eliminar ciudades con /cc delete.
+    default: op
+  citycore.admin.setstate:
+    description: Cambiar el estado de una ciudad con /cc setstate.
+    default: op
+  citycore.admin.setspawn:
+    description: Cambiar el spawn de una ciudad con /cc setspawn.
+    default: op
+  citycore.admin.setspecialization:
+    description: Cambiar la especialización de una ciudad con /cc setspecialization.
+    default: op
+  citycore.admin.expand:
+    description: "PROVISIONAL: expandir la ciudad en la que estás sin ser ciudadano (hasta el paso 4)."
     default: op

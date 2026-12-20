@@ -11,6 +11,14 @@ storage:
   # Segundos entre guardados automáticos. Solo se escribe lo que cambió.
   save-interval: 5             # PROVISIONAL
 
+cities:
+  # Número máximo de ciudades que se pueden crear.
+  max-cities: 4                # PROVISIONAL
+  # Capacidad máxima de ciudadanos de cada ciudad (la misma para todas).
+  capacity: 20                 # PROVISIONAL
+  # Segundos que se espera a cada módulo al eliminar una ciudad.
+  deletion-timeout: 30         # PROVISIONAL
+
 territory:
   # Tamaño inicial del territorio de una ciudad, en bloques.
   initial-width: 50            # PROVISIONAL
@@ -22,6 +30,14 @@ territory:
     3: { width: 200, length: 200 }
   # Distancia mínima entre territorios de ciudades distintas, en bloques.
   min-distance: 0
+  # Borde con partículas (ayuda visual: solo lo ve quien ejecuta el comando).
+  outline:
+    # Mostrarlo al crear una ciudad y al expandir (/cc border funciona siempre).
+    show-on-change: true
+    # Segundos que se ve.
+    duration: 10               # PROVISIONAL
+    # Bloques entre partículas (más = menos partículas).
+    spacing: 2                 # PROVISIONAL
 
 expansion:
   # Máximo de bloques que se pueden ampliar con un solo /cc expand.

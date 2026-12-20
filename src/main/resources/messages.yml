@@ -1,0 +1,208 @@
+# ============================================================
+#  CITYCORE - messages.yml
+#  Todos los textos que ve el jugador. Se recargan con /cc reload.
+#
+#  Formato MiniMessage: https://docs.advntr.dev/minimessage/format.html
+#    Colores:    <red>, <gold>, <#ff8800>...  (se cierran con </red> o siguen hasta el final)
+#    Estilos:    <bold>, <italic>, <underlined>
+#    Degradado:  <gradient:#ff8800:#ffcc00>texto</gradient>
+#    Al pasar el ratón: <hover:show_text:'<gray>texto'>...</hover>
+#    Salto de línea: <newline>
+#
+#  Paleta Mineglicht (usa solo estos cuatro colores):
+#    <light_purple>  texto principal, títulos y avisos
+#    <aqua>          éxito y datos resaltados (ciudad, clave, coste, comandos)
+#    <dark_purple>   errores
+#    <dark_gray>     detalles secundarios: corchetes, paréntesis, separadores
+#
+#  Los nombres entre < > que no son colores (<city>, <cost>...) son valores que
+#  pone el plugin; cada mensaje indica cuáles tiene. Se insertan tal cual: un
+#  nombre de ciudad nunca se interpreta como formato.
+#  <prefix> se sustituye por el prefijo de abajo en cualquier mensaje.
+#  Un mensaje vacío ("") no se envía.
+#  Si borras una clave, se usa el texto que trae el plugin.
+# ============================================================
+
+prefix: "<dark_gray>[<light_purple>CITYCORE</light_purple>]</dark_gray> "
+
+# Nombres de los estados y direcciones (se usan dentro de otros mensajes).
+state:
+  active: "Activa"
+  at-war: "En guerra"
+  recovering: "En recuperación"
+  inactive: "Inactiva"
+  blocked: "Bloqueada"
+  deleting: "En eliminación"
+  deletion-incomplete: "Eliminación incompleta"
+direction:
+  north: "norte"
+  south: "sur"
+  east: "este"
+  west: "oeste"
+
+# Comandos en general.
+command:
+  # <command>, <usage>
+  usage: "<prefix><dark_purple>Uso: <light_purple>/cc <command> <usage>"
+  unknown: "<prefix><dark_purple>Subcomando desconocido. Usa <light_purple>/cc help</light_purple>."
+  # <command>
+  no-permission: "<prefix><dark_purple>No tienes permiso para usar <light_purple>/cc <command></light_purple>."
+  internal-error: "<prefix><dark_purple>Ocurrió un error interno. Avisa a un administrador."
+  player-only: "<prefix><dark_purple>Este comando necesita tu posición: úsalo dentro del juego."
+
+# /cc help
+help:
+  header: "<light_purple><bold>CityCore</bold> <dark_gray>—</dark_gray> comandos disponibles:"
+  empty: "<dark_gray>  (ninguno)"
+  # <command>, <usage> (con un espacio delante, o vacío), <description>
+  entry: "<aqua>  /cc <command><usage></aqua><dark_gray> — </dark_gray><light_purple><description>"
+  # Descripción de cada comando en la ayuda (si falta, se usa la del plugin).
+  commands:
+    reload: "Recarga config.yml y messages.yml"
+    create: "Crea una ciudad en tu posición"
+    delete: "Elimina una ciudad y todos sus datos"
+    info: "Información de una ciudad"
+    list: "Lista de ciudades"
+    setstate: "Cambia el estado de una ciudad"
+    setspawn: "Pone el spawn de una ciudad en tu posición"
+    setspecialization: "Pone o quita la especialización de una ciudad"
+    expand: "Amplía el territorio de tu ciudad hacia donde miras"
+    border: "Muestra con partículas el borde de una ciudad"
+
+# /cc reload: <file> (config.yml o messages.yml), <error>
+reload:
+  success: "<prefix><aqua><file> recargado."
+  error: "<prefix><dark_purple><error> Se mantiene el <file> anterior."
+
+# Ciudades en general.
+city:
+  # <key>
+  unknown-key: "<prefix><dark_purple>No existe la ciudad '<light_purple><key></light_purple>'. Usa <light_purple>/cc list</light_purple> para ver las claves."
+  not-found: "<prefix><dark_purple>Esa ciudad no existe."
+  # <city>
+  being-deleted: "<prefix><dark_purple>La ciudad <light_purple><city></light_purple> está en eliminación."
+  # <city>
+  no-territory: "<prefix><dark_purple><light_purple><city></light_purple> no tiene territorio."
+  # <key>
+  duplicate: "<prefix><dark_purple>Ya existe una ciudad con ese nombre (clave '<light_purple><key></light_purple>')."
+  # <limit>
+  limit: "<prefix><dark_purple>Se alcanzó el máximo de ciudades (<light_purple><limit></light_purple>, cities.max-cities)."
+  region-failed: "<prefix><dark_purple>Residence no pudo crear la región: la ciudad no se ha creado."
+
+# Nombre de ciudad y especialización: <max>
+name:
+  length: "<prefix><dark_purple>El nombre debe tener entre 1 y <light_purple><max></light_purple> caracteres."
+  invalid-characters: "<prefix><dark_purple>El nombre solo puede tener letras, números, espacios y guiones."
+  no-letters: "<prefix><dark_purple>El nombre debe tener al menos una letra o un número."
+specialization:
+  length: "<prefix><dark_purple>La especialización debe tener entre 1 y <light_purple><max></light_purple> caracteres."
+  invalid-characters: "<prefix><dark_purple>La especialización tiene caracteres no válidos."
+
+# Territorio.
+territory:
+  # <width>, <length>, <level>, <max-width>, <max-length>
+  too-big: "<prefix><dark_purple>El territorio (<light_purple><width>×<length></light_purple>) supera el máximo del nivel <level> (<light_purple><max-width>×<max-length></light_purple>)."
+  # <city>
+  conflict: "<prefix><dark_purple>El territorio choca con el de <light_purple><city></light_purple>."
+  # <city>, <gap>
+  conflict-gap: "<prefix><dark_purple>El territorio choca con el de <light_purple><city></light_purple> (deben quedar al menos <light_purple><gap></light_purple> bloques libres entre ambos)."
+
+# /cc create: <city>, <key>, <spawn>
+create:
+  success: "<prefix><light_purple>Ciudad <aqua><city></aqua> creada <dark_gray>(clave: </dark_gray><aqua><key></aqua><dark_gray>)</dark_gray>. Spawn en <aqua><spawn></aqua>."
+
+# /cc delete
+delete:
+  # <city>, <citizens>
+  summary: "<prefix><light_purple>Vas a eliminar <aqua><city></aqua> (<aqua><citizens></aqua> ciudadanos). Se borrarán todos sus datos y <dark_purple><bold>NO</bold></dark_purple> se puede deshacer."
+  # <key>, <confirm>
+  confirm-hint: "<prefix><light_purple>Para confirmarlo: <aqua>/cc delete <key> <confirm>"
+  # <city>
+  already-running: "<prefix><dark_purple>La ciudad <light_purple><city></light_purple> ya se está eliminando."
+  started: "<prefix><light_purple>Eliminando <aqua><city></aqua><dark_gray>...</dark_gray>"
+  done: "<prefix><aqua>Ciudad <light_purple><city></light_purple> eliminada por completo."
+  # <city>, <error>
+  error: "<prefix><dark_purple>Error al eliminar <light_purple><city></light_purple>: <error>"
+  incomplete: "<prefix><dark_purple>Eliminación incompleta de <light_purple><city></light_purple>:"
+  # Un mensaje por módulo que falló: <module>, <detail>
+  failure:
+    failed: "<dark_gray> - </dark_gray><light_purple><module></light_purple><dark_purple>: falló (<detail>)"
+    timeout: "<dark_gray> - </dark_gray><light_purple><module></light_purple><dark_purple>: no respondió a tiempo"
+    not-verified: "<dark_gray> - </dark_gray><light_purple><module></light_purple><dark_purple>: aún quedan datos (no verificó)"
+  # <key>, <confirm>
+  retry-hint: "<prefix><light_purple>Para reintentarlo: <aqua>/cc delete <key> <confirm>"
+
+# /cc info
+info:
+  no-city: "<prefix><dark_purple>No perteneces a ninguna ciudad. Uso: <light_purple>/cc info \\<clave>"
+  # <city>, <key>
+  header: "<light_purple><bold><city></bold> <dark_gray>(<key>)"
+  # <state>
+  state: "<dark_gray>  » <light_purple>Estado: <aqua><state>"
+  # <level>
+  level: "<dark_gray>  » <light_purple>Nivel: <aqua><level>"
+  # <citizens>, <capacity>
+  citizens: "<dark_gray>  » <light_purple>Habitantes: <aqua><citizens></aqua><dark_gray>/</dark_gray><aqua><capacity>"
+  # <spawn>
+  spawn: "<dark_gray>  » <light_purple>Spawn: <aqua><spawn>"
+  # <world>, <territory>
+  territory: "<dark_gray>  » <light_purple>Territorio: <aqua><world> <territory>"
+  no-territory: "<dark_gray>  » <light_purple>Territorio: <dark_gray>(sin territorio)"
+  # <specialization>
+  specialization: "<dark_gray>  » <light_purple>Especialización: <aqua><specialization>"
+  no-specialization: "<dark_gray>  » <light_purple>Especialización: <dark_gray>—"
+  # <date>
+  founded: "<dark_gray>  » <light_purple>Fundada: <aqua><date>"
+
+# /cc list
+list:
+  # <count>
+  header: "<light_purple><bold>Ciudades</bold> <dark_gray>(<count>)</dark_gray>:"
+  empty: "<dark_gray>  (ninguna)"
+  # <city>, <key>, <state>, <citizens>, <capacity>
+  entry: "<dark_gray>  » </dark_gray><aqua><city></aqua><dark_gray> (<key>) — </dark_gray><light_purple><state></light_purple><dark_gray> — </dark_gray><aqua><citizens>/<capacity>"
+
+# /cc setstate: <city>, <from>, <to>
+setstate:
+  invalid-state: "<prefix><dark_purple>Estado no válido. Usa <light_purple>activa</light_purple>, <light_purple>inactiva</light_purple> o <light_purple>bloqueada</light_purple>."
+  changed: "<prefix><aqua><city></aqua><dark_gray>: </dark_gray><light_purple><from></light_purple><dark_gray> → </dark_gray><aqua><to></aqua><light_purple>."
+  no-change: "<prefix><light_purple><aqua><city></aqua> ya está <aqua><to></aqua>."
+  invalid-transition: "<prefix><dark_purple>No se puede pasar de <light_purple><from></light_purple> a <light_purple><to></light_purple>."
+  invalid-transition-war: "<prefix><dark_purple>No se puede pasar de <light_purple><from></light_purple> a <light_purple><to></light_purple>. Para salir del ciclo de guerra, pon la ciudad inactiva o bloqueada."
+
+# /cc setspawn: <city>, <spawn>
+setspawn:
+  success: "<prefix><aqua>Spawn de <light_purple><city></light_purple> en <light_purple><spawn></light_purple>."
+spawn:
+  outside-territory: "<prefix><dark_purple>El spawn debe estar dentro del territorio de <light_purple><city></light_purple>."
+
+# /cc setspecialization: <city>, <specialization>
+setspecialization:
+  success: "<prefix><aqua>Especialización de <light_purple><city></light_purple>: <light_purple><specialization></light_purple>."
+  removed: "<prefix><aqua><light_purple><city></light_purple> ya no tiene especialización."
+
+# /cc expand
+expand:
+  not-a-number: "<prefix><dark_purple>La cantidad de bloques debe ser un número entero."
+  no-city: "<prefix><dark_purple>No perteneces a ninguna ciudad."
+  # <city>
+  outside-own: "<prefix><dark_purple>Debes estar dentro del territorio de <light_purple><city></light_purple>."
+  not-in-city: "<prefix><dark_purple>No estás dentro del territorio de ninguna ciudad."
+  # <city>, <state>
+  not-active: "<prefix><dark_purple>Solo una ciudad Activa puede expandirse (<light_purple><city></light_purple> está <light_purple><state></light_purple>)."
+  # <max>
+  amount: "<prefix><dark_purple>La cantidad debe estar entre 1 y <light_purple><max></light_purple> bloques."
+  # <cost>
+  insufficient-funds: "<prefix><dark_purple>El fondo de la ciudad no tiene suficientes GLICHTCOINS (cuesta <light_purple><cost></light_purple>)."
+  charge-error: "<prefix><dark_purple>No se pudo cobrar la expansión: inténtalo más tarde."
+  region-failed: "<prefix><dark_purple>Residence no pudo ampliar la región: no se ha cobrado nada y el territorio sigue igual."
+  # <city>, <blocks>, <direction>, <cost>, <territory>
+  success: "<prefix><aqua><city></aqua><light_purple> se amplió <aqua><blocks></aqua> bloques al <aqua><direction></aqua> por <aqua><cost> GLICHTCOINS</aqua>.<newline><dark_gray>Territorio: <light_purple><territory>"
+
+# /cc border
+border:
+  not-in-city: "<prefix><dark_purple>No estás dentro de ninguna ciudad. Usa <light_purple>/cc border \\<clave></light_purple>."
+  # <city>, <world>
+  other-world: "<prefix><dark_purple><light_purple><city></light_purple> está en otro mundo (<light_purple><world></light_purple>)."
+  # <city>, <territory>
+  showing: "<prefix><light_purple>Borde de <aqua><city></aqua>: <aqua><territory>"
