@@ -18,3 +18,6 @@ Thumbs.db
 
 # Archivos temporales
 *.tmp
+
+# Plugins de terceros (por ejemplo Residence): cada desarrollador los instala en local
+/*.jar
