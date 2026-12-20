@@ -25,6 +25,7 @@ Plugin modular para Paper 26.3 (Minecraft 26.3), Java 25, Maven. Paquete raíz: 
 
 ## Reglas técnicas
 - Ningún valor numérico de juego en el código: todo sale de `config.yml`, con las claves de la tabla "Configuración" de la especificación técnica. Los valores [definir] se ponen como valores de prueba marcados `# PROVISIONAL`.
+- Ningún texto para el jugador en el código: va en `messages.yml` (MiniMessage) y se envía con `MessageService`. Los servicios lanzan `CityException(clave, valores...)`, no frases. Los logs de consola sí van en el código.
 - Todo acceso a la base de datos (SQLite) se hace fuera del hilo principal de Bukkit, en el hilo de `DatabaseProvider`.
 - Los datos viven en memoria y se guardan de forma asíncrona cada pocos segundos y al desactivar el plugin.
 - Las APIs de Bukkit (mundo, entidades, jugadores) solo se tocan desde el hilo principal.
@@ -41,3 +42,11 @@ Actualiza esta sección al terminar cada paso.
 - [x] Paso 1.5 — PersistentTimerService (rama `feature/persistent-timers`; reloj del plugin, temporizadores persistentes y no persistentes, comprobación cada segundo)
 - [x] Paso 1.6 — Comandos (/cc) y administración (rama `feature/command-system`; `CommandRegistry` en el ServiceRegistry, `/cc reload`, nodos de permiso provisionales, `AuditLog` por lotes)
 - [x] Paso 1.7 — CityDataParticipant (rama `feature/city-deletion`; `CityDataRegistry` en el ServiceRegistry, ids de ciudad `UUID`, métodos con `CompletableFuture`)
+- [x] Paso 2.1 — Stubs de economy y progression (rama `feature/stubs`; módulos `economy` y `progression`, se registran en `onLoad`; módulo `Test` eliminado; claves `cities.max-cities` y `cities.capacity`)
+- [x] Paso 2.2a — ResidenceAdapter: interfaz, `RegionBounds`, módulo `residence` y `PendingResidenceAdapter` provisional (sin commit, en `feature/stubs`)
+- [ ] Paso 2.2b — `ResidenceAdapterImpl` real (espera el .jar de Residence 6.0.4.2 del compañero)
+- [x] Paso 2.3 — Ciudades (sin commit, en `feature/stubs`): modelo, estados (`CityStateMachine`), `CityServiceImpl` + tabla `cities`, eventos, `CitizenLookup`, `CityDeletionCoordinator`, comandos `create/delete/info/list/setstate/setspawn/setspecialization`; decisiones definitivas en la especificación
+- [x] Paso 2.4 — Territorio (sin commit, en `feature/stubs`): `Territory`, `TerritoryService` (`getCityAt`), tabla `territories`, `SizeLimits`, `OverlapValidator`, territorio inicial y región de Residence al crear, `ResidenceDataParticipant` al eliminar, spawn dentro del territorio
+- [x] Paso 2.5 — Expansión (sin commit, en `feature/stubs`): `Direction`, `DirectionResolver`, `Territory.expand`, `ExpansionService` (validar → cobrar → Residence → devolver si falla; coste redondeado hacia arriba), evento `TerritoryExpanded`, `/cc expand` + permiso provisional `citycore.admin.expand`; sin `ExpansionQueue` (no hace falta: todo ocurre en el hilo principal)
+- [x] Extra — Borde con partículas (sin commit, en `feature/stubs`): `TerritoryOutline`, al crear y expandir y con `/cc border [clave]`; claves `territory.outline.*`; `CitiesModule` recibe el plugin (cambio de una línea en `CityCore.java`)
+- [x] Extra — Mensajes personalizables (sin commit, en `feature/stubs`): `core/message/MessageService` + `messages.yml` (MiniMessage), `CityException` con clave y valores, fallos de eliminación como datos, `/cc reload` recarga también los mensajes

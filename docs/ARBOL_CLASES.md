@@ -11,6 +11,7 @@ com.mineglicht.citycore
 │   │   └── CoreModule ✔                  se adapta a CityModule
 │   ├── service/ServiceRegistry           registrar y obtener APIs entre módulos
 │   ├── config/ConfigManager              config.yml: carga y recarga
+│   ├── message/MessageService            messages.yml (MiniMessage): textos para el jugador
 │   ├── storage/
 │   │   ├── DatabaseProvider              conexión SQLite
 │   │   ├── Repository<T>                 interfaz base
@@ -30,14 +31,20 @@ com.mineglicht.citycore
 ├── cities/                               SYS-01
 │   ├── api/
 │   │   ├── CityService, City, CityState
+│   │   ├── CityLocation                  posición inmutable (spawn)
+│   │   ├── StateChange                   causa (SYSTEM/ADMIN) y resultado de setState
+│   │   ├── CitizenLookup                 consulta de ciudadanía que registra SYS-02
 │   │   └── events/ CityCreated, CityStateChanged, CityDeleted
 │   ├── internal/
 │   │   ├── CitiesModule, CityServiceImpl, CityRepository
 │   │   ├── CityStateMachine              transiciones válidas y prioridades
 │   │   ├── CapacityManager
+│   │   ├── CityNames                     nombre visible y clave para comandos
+│   │   ├── CityException                 regla de juego incumplida (mensaje para el admin)
 │   │   ├── CityDeletionCoordinator       ejecuta todos los CityDataParticipant
-│   │   └── commands/                     create, delete, info, setstate, setspawn
-│   ├── specialization/Specialization     enum, solo etiqueta en Alpha
+│   │   └── commands/                     create, delete, info, list, setstate, setspawn,
+│   │                                     setspecialization, expand, border (+ CommandSupport)
+│   ├── (especialización: texto libre en City, sin enum; depende del mapa)
 │   └── territory/
 │       ├── api/ Territory, Direction, TerritoryService, events/ TerritoryExpanded
 │       └── internal/
@@ -45,21 +52,25 @@ com.mineglicht.citycore
 │           ├── OverlapValidator          intersección de rectángulos y distancia mínima
 │           ├── DirectionResolver         yaw → norte/sur/este/oeste
 │           ├── SizeLimits                tamaño máximo por nivel
-│           ├── ExpansionService          validar → cobrar → aplicar → revertir si falla
-│           └── ExpansionQueue            una expansión a la vez por ciudad
+│           ├── TerritoryRegions          territorio → región de Residence (idénticos)
+│           ├── TerritoryOutline          borde con partículas (solo para quien ejecuta el comando)
+│           └── ExpansionService          validar → cobrar → aplicar → devolver si falla Residence
+│                                         (una a la vez por ciudad: todo ocurre seguido en el hilo principal, sin cola)
 │
 ├── integration/residence/
-│   ├── ResidenceAdapter                  interfaz propia
+│   ├── ResidenceAdapter                  interfaz propia (+ RegionBounds: rectángulo de la región)
+│   ├── ResidenceModule                   registra el adaptador
+│   ├── PendingResidenceAdapter           PROVISIONAL hasta tener el .jar: solo en memoria y consola
 │   ├── ResidenceAdapterImpl
 │   └── ResidenceDataParticipant          borra regiones al eliminar ciudad
 │
 ├── economy/                              SYS-05 (stub)
 │   ├── api/ EconomyService, ChargeResult
-│   └── internal/StubEconomyService
+│   └── internal/EconomyModule, StubEconomyService   acepta todo cobro y lo anota
 │
 ├── progression/                          SYS-06 (stub)
 │   ├── api/ CityLevelService, events/ CityLevelChanged
-│   └── internal/StubCityLevelService
+│   └── internal/ProgressionModule, StubCityLevelService   todas en nivel 1
 │
 ├── citizenship/                          SYS-02
 │   ├── api/ CitizenshipService, events/ CitizenJoined, CitizenRemoved
