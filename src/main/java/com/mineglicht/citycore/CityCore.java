@@ -10,6 +10,7 @@ import com.mineglicht.citycore.core.command.CcCommand;
 import com.mineglicht.citycore.core.command.CommandRegistry;
 import com.mineglicht.citycore.core.command.ReloadCommand;
 import com.mineglicht.citycore.core.config.ConfigManager;
+import com.mineglicht.citycore.core.deletion.CityDataRegistry;
 import com.mineglicht.citycore.core.module.ModuleManager;
 import com.mineglicht.citycore.core.service.ServiceRegistry;
 import com.mineglicht.citycore.core.storage.AsyncSaver;
@@ -70,6 +71,9 @@ public final class CityCore extends JavaPlugin {
             services.register(CommandRegistry.class, commands);
             commands.register(new ReloadCommand(config, audit));
             registerCommand(CcCommand.LABEL, "Comandos de CityCore", new CcCommand(commands, getLogger()));
+
+            // Eliminación de ciudades: cada módulo con datos de ciudad se apunta aquí en su onEnable.
+            services.register(CityDataRegistry.class, new CityDataRegistry());
 
             //>>>> REGISTRA LOS MODULOS <<<<
             moduleManager.registerModule(new Test(getLogger()));

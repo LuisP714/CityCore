@@ -23,7 +23,9 @@ com.mineglicht.citycore
 │   │   ├── CommandRegistry               cada módulo registra los suyos
 │   │   └── ReloadCommand                 /cc reload: recarga config.yml
 │   ├── admin/AdminPermission, AuditLog   permisos y registro de operaciones admin
-│   └── deletion/CityDataParticipant      interfaz: deleteCityData(cityId), verify(cityId)
+│   └── deletion/
+│       ├── CityDataParticipant           interfaz: deleteCityData(cityId), verify(cityId)
+│       └── CityDataRegistry              cada módulo con datos de ciudad se apunta aquí
 │
 ├── cities/                               SYS-01
 │   ├── api/

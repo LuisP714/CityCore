@@ -28,6 +28,10 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
   - Persistentes (p. ej. recuperación tras un asedio): sus filas se escriben solo al crear, cancelar o vencer, y el reloj (una fila) en cada ciclo de guardado solo si hay alguno activo. No persistentes (temporizadores de asedio, que se cancelan al reiniciar): solo en memoria, sin acceso a la base de datos.
   - Tablas del módulo `core`: `core_timers` y `core_state`. Si el servidor se cae sin apagarse, se pierden como mucho `storage.save-interval` segundos del reloj (el temporizador dura ese tiempo de más).
 - Eliminar una ciudad: cada módulo implementa `deleteCityData(cityId)` y `verify(cityId)`. SYS-01 las ejecuta todas y solo da la eliminación por completada si todas verifican.
+  - Contrato en `core/deletion/CityDataParticipant`: `getName()`, `deleteCityData(UUID cityId)` → `CompletableFuture<Void>` y `verify(UUID cityId)` → `CompletableFuture<Boolean>`. Se llaman en el hilo principal; un módulo con los datos en memoria responde al momento (las filas las borra el `AsyncSaver`), y uno que necesite la base de datos lo hace en su hilo sin congelar el servidor.
+  - El id de ciudad es un `UUID` en todo el plugin: no cambia aunque la ciudad cambie de nombre.
+  - Cada módulo con datos de ciudad se apunta en `CityDataRegistry` (en el `ServiceRegistry`) durante su `onEnable`, con nombre único. El coordinador de SYS-01 recorre la lista en orden de registro.
+  - **[definir]** Qué hacer si un participante no verifica o falla: reintentar, dejar la ciudad marcada o avisar al administrador. Se resuelve al programar el coordinador (paso 2).
 - Comandos bajo `/cc`; cada módulo registra sus subcomandos. Permisos por nodo y registro de auditoría de operaciones administrativas.
 - Comandos (`core/command`):
   - `/cc` es un `BasicCommand` de Paper registrado desde el código (no va en `plugin.yml`). Busca el subcomando en `CommandRegistry`, comprueba su permiso y lo ejecuta; un error dentro de un subcomando se registra en la consola y el jugador recibe un aviso.
