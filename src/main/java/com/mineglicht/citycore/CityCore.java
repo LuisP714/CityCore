@@ -6,14 +6,17 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import com.mineglicht.citycore.core.Test;
 import com.mineglicht.citycore.core.module.ModuleManager;
+import com.mineglicht.citycore.core.service.ServiceRegistry;
 
 public final class CityCore extends JavaPlugin {
     private ModuleManager moduleManager;
+    private ServiceRegistry services;
 
     @Override
     public void onEnable() {
         getLogger().info("Iniciando CityCore...");
 
+        services = new ServiceRegistry(); //REGISTRO DE SERVICIOS: se pasa a los módulos que lo necesiten
         moduleManager=new ModuleManager(getLogger()); //CREAR EL ADMINISTRADOR DE MODULOS
 
         try {
@@ -40,7 +43,11 @@ public final class CityCore extends JavaPlugin {
         if(moduleManager != null){
             moduleManager.disableModules();
         }
-        
+        if (services != null) {
+            // Después de apagar los módulos: mientras se apagan aún pueden usar servicios.
+            services.clear();
+        }
+
         getLogger().info("CITYCORE se ha detenido.");
     }
 

@@ -35,3 +35,9 @@ Plugin modular para Paper 26.3 (Minecraft 26.3), Java 25, Maven. Paquete raíz: 
 Actualiza esta sección al terminar cada paso.
 - [x] CityCore.java, ModuleManager (registro e inicio de módulos), CoreModule
 - [x] Paso 1 — CityModule y carga por dependencias (rama `feature/module-loading`; `CoreModule` y `ModuleManager` movidos a `core/module/`)
+- [x] Paso 1.2 — ServiceRegistry (rama `feature/service-registry`; se pasa a los módulos por constructor)
+- [ ] Paso 1.3 — ConfigManager
+- [ ] Paso 1.4 — Storage: DatabaseProvider, Repository, MigrationRunner, AsyncSaver
+- [ ] Paso 1.5 — PersistentTimerService
+- [ ] Paso 1.6 — Comandos (/cc) y administración (permisos, auditoría)
+- [ ] Paso 1.7 — CityDataParticipant
