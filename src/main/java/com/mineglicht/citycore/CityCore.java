@@ -17,6 +17,7 @@ import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
 import com.mineglicht.citycore.core.timer.PersistentTimerService;
 import com.mineglicht.citycore.economy.internal.EconomyModule;
+import com.mineglicht.citycore.integration.residence.ResidenceModule;
 import com.mineglicht.citycore.progression.internal.ProgressionModule;
 
 public final class CityCore extends JavaPlugin {
@@ -80,6 +81,8 @@ public final class CityCore extends JavaPlugin {
             // Stubs de Alpha: economía (SYS-05) y progresión (SYS-06).
             moduleManager.registerModule(new EconomyModule(services, getLogger()));
             moduleManager.registerModule(new ProgressionModule(services, getLogger()));
+            // Integración con Residence (adaptador provisional hasta tener el .jar de Residence).
+            moduleManager.registerModule(new ResidenceModule(services, getLogger()));
             //         >>>>><<<<
 
             moduleManager.enableModules(); //INICIALIZAR LOS MODULOS REGISTRADOS
