@@ -4,7 +4,6 @@ import java.util.logging.Level;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
-import com.mineglicht.citycore.core.Test;
 import com.mineglicht.citycore.core.admin.AuditLog;
 import com.mineglicht.citycore.core.command.CcCommand;
 import com.mineglicht.citycore.core.command.CommandRegistry;
@@ -17,6 +16,8 @@ import com.mineglicht.citycore.core.storage.AsyncSaver;
 import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
 import com.mineglicht.citycore.core.timer.PersistentTimerService;
+import com.mineglicht.citycore.economy.internal.EconomyModule;
+import com.mineglicht.citycore.progression.internal.ProgressionModule;
 
 public final class CityCore extends JavaPlugin {
     private ModuleManager moduleManager;
@@ -76,7 +77,9 @@ public final class CityCore extends JavaPlugin {
             services.register(CityDataRegistry.class, new CityDataRegistry());
 
             //>>>> REGISTRA LOS MODULOS <<<<
-            moduleManager.registerModule(new Test(getLogger()));
+            // Stubs de Alpha: economía (SYS-05) y progresión (SYS-06).
+            moduleManager.registerModule(new EconomyModule(services, getLogger()));
+            moduleManager.registerModule(new ProgressionModule(services, getLogger()));
             //         >>>>><<<<
 
             moduleManager.enableModules(); //INICIALIZAR LOS MODULOS REGISTRADOS
