@@ -40,6 +40,14 @@
             <version>5.13.4</version>
             <scope>test</scope>
         </dependency>
+
+        <!-- Driver de SQLite solo para las pruebas: en el servidor lo aporta Paper -->
+        <dependency>
+            <groupId>org.xerial</groupId>
+            <artifactId>sqlite-jdbc</artifactId>
+            <version>3.50.3.0</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

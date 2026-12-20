@@ -5,6 +5,12 @@
 #  Usa espacios, nunca tabuladores.
 # ============================================================
 
+storage:
+  # Archivo SQLite dentro de plugins/CITYCORE.
+  file: citycore.db
+  # Segundos entre guardados automáticos. Solo se escribe lo que cambió.
+  save-interval: 5             # PROVISIONAL
+
 territory:
   # Tamaño inicial del territorio de una ciudad, en bloques.
   initial-width: 50            # PROVISIONAL

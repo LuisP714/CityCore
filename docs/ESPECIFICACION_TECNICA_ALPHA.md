@@ -14,6 +14,12 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
   - Si un módulo falla al activarse, se apagan los ya activados y el plugin se desactiva mostrando el motivo en la consola.
 - Pruebas unitarias con JUnit 5 en `src/test/java` (dependencia solo de pruebas; no entra en el `.jar`).
 - Persistencia: SQLite (archivo local, sin servidor aparte). Los datos viven en memoria y se guardan en un hilo asíncrono cada pocos segundos y al cerrar el servidor, nunca en el hilo principal. Todo va detrás de interfaces `Repository`. YAML solo para configuración.
+- Almacenamiento (`core/storage`):
+  - `DatabaseProvider`: una sola conexión SQLite (modo WAL, `synchronous=NORMAL`) y un único hilo propio; todas las operaciones se ejecutan en ese hilo, en orden. El driver de SQLite lo aporta Paper.
+  - `MigrationRunner`: versión del esquema por módulo (tabla `schema_version`). Cada módulo migra en su `onEnable`; cada migración va en una transacción y una migración publicada no se modifica.
+  - `Repository<T>`: `loadAll` y `saveAll`; solo se llaman desde el hilo de la base de datos.
+  - `AsyncSaver`: cada `storage.save-interval` segundos cada módulo entrega, en el hilo principal, una copia solo de lo que cambió, y todo se escribe en una única transacción. Si no hay cambios no se accede a la base de datos; si el guardado anterior no terminó, el ciclo se salta; si falla, los datos vuelven a quedar pendientes.
+  - El hilo principal solo espera a la base de datos al arrancar (abrir, migrar, cargar) y al apagar (último guardado).
 - Los temporizadores guardan su tiempo restante para sobrevivir a reinicios.
 - Eliminar una ciudad: cada módulo implementa `deleteCityData(cityId)` y `verify(cityId)`. SYS-01 las ejecuta todas y solo da la eliminación por completada si todas verifican.
 - Comandos bajo `/cc`; cada módulo registra sus subcomandos. Permisos por nodo y registro de auditoría de operaciones administrativas.
@@ -89,6 +95,8 @@ En recuperación: la ciudad no puede ser atacada y el PvP dentro de ella queda b
 
 | Clave | Significado | Valor |
 | --- | --- | --- |
+| `storage.file` | Archivo SQLite dentro de la carpeta del plugin | citycore.db |
+| `storage.save-interval` | Segundos entre guardados automáticos | 5 (provisional) |
 | `territory.initial-width` / `initial-length` | Tamaño inicial del territorio | [definir] |
 | `territory.max-size-per-level` | Ancho y largo máximos por nivel | [definir] |
 | `territory.min-distance` | Distancia mínima entre territorios | 0 |

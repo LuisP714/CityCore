@@ -8,10 +8,15 @@ import com.mineglicht.citycore.core.Test;
 import com.mineglicht.citycore.core.config.ConfigManager;
 import com.mineglicht.citycore.core.module.ModuleManager;
 import com.mineglicht.citycore.core.service.ServiceRegistry;
+import com.mineglicht.citycore.core.storage.AsyncSaver;
+import com.mineglicht.citycore.core.storage.DatabaseProvider;
+import com.mineglicht.citycore.core.storage.MigrationRunner;
 
 public final class CityCore extends JavaPlugin {
     private ModuleManager moduleManager;
     private ServiceRegistry services;
+    private DatabaseProvider database;
+    private AsyncSaver saver;
 
     @Override
     public void onEnable() {
@@ -30,11 +35,30 @@ public final class CityCore extends JavaPlugin {
             services.register(ConfigManager.class, config);
             getLogger().info("Configuración cargada (config.yml).");
 
+            // Base de datos: un hilo propio; los módulos la usan desde sus repositorios.
+            database = new DatabaseProvider(
+                    getDataFolder().toPath().resolve(config.getString("storage.file")), getLogger());
+            database.open();
+            services.register(DatabaseProvider.class, database);
+            MigrationRunner migrations = new MigrationRunner(database);
+            services.register(MigrationRunner.class, migrations);
+            // Si un guardado falla, el aviso a los módulos se ejecuta en el hilo principal.
+            saver = new AsyncSaver(database, getLogger(), task -> getServer().getScheduler().runTask(this, task));
+            services.register(AsyncSaver.class, saver);
+
             //>>>> REGISTRA LOS MODULOS <<<<
             moduleManager.registerModule(new Test(getLogger()));
             //         >>>>><<<<
 
             moduleManager.enableModules(); //INICIALIZAR LOS MODULOS REGISTRADOS
+
+            // Guardado automático cada storage.save-interval segundos (1 segundo = 20 ticks).
+            int saveInterval = config.getInt("storage.save-interval");
+            if (saveInterval < 1) {
+                throw new IllegalStateException("La clave 'storage.save-interval' de config.yml debe ser al menos 1.");
+            }
+            long ticks = saveInterval * 20L;
+            getServer().getScheduler().runTaskTimer(this, saver::saveNow, ticks, ticks);
         } catch (RuntimeException e) {
             // Falta una dependencia, hay un ciclo o un módulo falló al iniciar:
             // mostramos el motivo y desactivamos el plugin en vez de dejarlo a medias.
@@ -52,6 +76,13 @@ public final class CityCore extends JavaPlugin {
 
         if(moduleManager != null){
             moduleManager.disableModules();
+        }
+        if (saver != null) {
+            // Último guardado: el servidor espera a que termine para no perder datos.
+            saver.shutdown();
+        }
+        if (database != null) {
+            database.close();
         }
         if (services != null) {
             // Después de apagar los módulos: mientras se apagan aún pueden usar servicios.

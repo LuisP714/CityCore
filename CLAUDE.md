@@ -37,7 +37,7 @@ Actualiza esta sección al terminar cada paso.
 - [x] Paso 1 — CityModule y carga por dependencias (rama `feature/module-loading`; `CoreModule` y `ModuleManager` movidos a `core/module/`)
 - [x] Paso 1.2 — ServiceRegistry (rama `feature/service-registry`; se pasa a los módulos por constructor)
 - [x] Paso 1.3 — ConfigManager (rama `feature/config-manager`; se obtiene del ServiceRegistry; `/cc reload` llega en 1.6)
-- [ ] Paso 1.4 — Storage: DatabaseProvider, Repository, MigrationRunner, AsyncSaver
+- [x] Paso 1.4 — Storage: DatabaseProvider, Repository, MigrationRunner, AsyncSaver (rama `feature/storage`; driver SQLite de Paper, verificado en el servidor)
 - [ ] Paso 1.5 — PersistentTimerService
 - [ ] Paso 1.6 — Comandos (/cc) y administración (permisos, auditoría)
 - [ ] Paso 1.7 — CityDataParticipant
