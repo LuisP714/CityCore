@@ -17,6 +17,8 @@ import com.mineglicht.citycore.citizenship.api.CitizenshipService;
 import com.mineglicht.citycore.citizenship.internal.commands.CitizenCommand;
 import com.mineglicht.citycore.core.admin.AuditLog;
 import com.mineglicht.citycore.core.command.CommandRegistry;
+import com.mineglicht.citycore.core.deletion.CityDataRegistry;
+import com.mineglicht.citycore.integration.residence.ResidenceAdapter;
 import com.mineglicht.citycore.core.config.ConfigManager;
 import com.mineglicht.citycore.core.message.MessageService;
 import com.mineglicht.citycore.core.module.CityModule;
@@ -59,8 +61,8 @@ public class CitizenshipModule implements CityModule {
     @Override
     public Set<String> getDependencies() {
         // Por id y no por clase: un módulo no importa el internal de otro.
-        // jp se usa a partir del paso 4.3 (requisito de JP para entrar).
-        return Set.of("cities", "jp");
+        // jp: requisito de JP para entrar (paso 4.3). residence: miembros de la región (paso 4.5).
+        return Set.of("cities", "jp", "residence");
     }
 
     @Override
@@ -102,6 +104,19 @@ public class CitizenshipModule implements CityModule {
         gui = new CitySelectionGui(cities, citizenship, messages, plugin.getServer());
         CitySelectionListener selection = new CitySelectionListener(gui, validator, messages, plugin);
         pluginManager.registerEvents(selection, plugin);
+
+        // Residence y eliminación (paso 4.5): ciudadanos como miembros de la región de su ciudad,
+        // y al eliminar una ciudad sus ciudadanos quedan sin ciudad.
+        CitizenRegionSync regions = new CitizenRegionSync(services.get(ResidenceAdapter.class), citizenship, logger);
+        pluginManager.registerEvents(regions, plugin);
+        regions.syncAll();
+        services.get(CityDataRegistry.class).register(new CitizenshipDataParticipant(citizenship, cities,
+                (playerId, cityName) -> {
+                    Player player = plugin.getServer().getPlayer(playerId);
+                    if (player != null) {
+                        messages.send(player, "citizen.city-deleted", "city", cityName);
+                    }
+                }));
 
         // Administración (paso 4.4): /cc citizen.
         services.get(CommandRegistry.class).register(new CitizenCommand(citizenship, cities, gui,

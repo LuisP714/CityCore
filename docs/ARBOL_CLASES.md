@@ -84,6 +84,8 @@ com.mineglicht.citycore
 │       ├── CitySelectionListener         cuándo se abre/reabre la GUI (al conectarse, al desbloquear, al cerrarla, al haber plaza)
 │       ├── JoinRequirementValidator      puede elegir = nunca tuvo ciudad + selección desbloqueada (JP mínimos, no se gastan)
 │       ├── commands/CitizenCommand       /cc citizen [jugador | set <jugador> <ciudad> | remove <jugador>]
+│       ├── CitizenRegionSync             ciudadanos como miembros de la región de Residence (al entrar/salir y al arrancar)
+│       ├── CitizenshipDataParticipant    al eliminar una ciudad, sus ciudadanos quedan sin ciudad
 │       ├── InitialPhaseManager           quién está en fase inicial; quita residence.create a quien no tiene ciudad
 │       ├── InitialPhaseListener          Nether/End, profundidad, permiso de regiones al conectarse y al cambiar de ciudad
 │       └── NaturalTerrainHeight          altura natural apuntada una vez por chunk (PDC), no WORLD_SURFACE_WG

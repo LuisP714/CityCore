@@ -310,3 +310,5 @@ citizen:
   # Para el jugador, si está conectado: <city>
   assigned: "<prefix><light_purple>Un administrador te asignó a <aqua><city></aqua>."
   removed-you: "<prefix><light_purple>Un administrador te quitó de <aqua><city></aqua>. Ahora no tienes ciudad."
+  # Al ciudadano conectado cuando se elimina su ciudad: <city>
+  city-deleted: "<prefix><light_purple>Tu ciudad <aqua><city></aqua> fue eliminada. Ahora no tienes ciudad."

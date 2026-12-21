@@ -56,7 +56,7 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 | core | ModuleManager, ServiceRegistry, config, storage, comandos, temporizadores | — |
 | jp (SYS-03) | Saldo, obtención, requisitos y costes de JP | core |
 | cities (SYS-01) | Ciudades, estados, capacidad, territorio, expansión | core, economy, progression, residence |
-| citizenship (SYS-02) | Ciudadanía, GUI de selección, fase inicial | core, cities, jp |
+| citizenship (SYS-02) | Ciudadanía, GUI de selección, fase inicial | core, cities, jp, residence (miembros de la región, paso 4.5) |
 | security (SYS-04) | Gólems, asedios, vulnerabilidad, recuperación | core, cities, residence |
 | economy (SYS-05) | Fondo colectivo | stub en Alpha |
 | progression (SYS-06) | Nivel de ciudad | stub en Alpha |
@@ -160,6 +160,13 @@ Reglas de los cambios de estado:
 - Quitar: el jugador conserva sus datos, se queda donde está y queda sin ciudad; no vuelve a la fase inicial.
 - Funciona con jugadores desconectados (la ciudadanía está en memoria; se buscan por nombre sin consultar a internet, como `/cc jp`, y deben haber entrado alguna vez). Si está conectado se le avisa y, al asignarle ciudad, se le teletransporta al spawn. Un desconectado no se teletransporta al volver (decisión del paso 4.4: haría falta guardar un teletransporte pendiente).
 - Auditoría: `citizen.set` (jugador, ciudad, anterior) y `citizen.remove` (jugador, ciudad).
+
+### Residence y eliminación (paso 4.5)
+
+- Cada ciudadano es miembro de la región de Residence de su ciudad (`ResidenceAdapter.addMember`, flags de `residence.member-flags`), así puede construir en ella. `CitizenRegionSync` lo mantiene: con `CitizenJoined` lo añade, con `CitizenRemoved` lo quita de la región de la ciudad que deja (también al reasignar y al eliminar la ciudad), y al arrancar añade a todos los ciudadanos actuales (cubre a los que entraron antes del paso 4.5 y las regiones que SYS-01 recrea al arrancar; dar un permiso que ya tiene no cambia nada). Si Residence falla solo se avisa en la consola: la ciudadanía no se deshace.
+- Por eso `citizenship` depende también del módulo `residence`.
+- Eliminación de una ciudad: el `CityDataParticipant` de SYS-02 (`CitizenshipDataParticipant`) quita la ciudad a todos sus ciudadanos con el motivo "ciudad eliminada" (cada uno lanza `CitizenRemoved`) y avisa a los conectados (`citizen.city-deleted`). Quedan sin ciudad, donde estén, sin volver a la fase inicial, y conservan sus datos personales. `verify` comprueba que la ciudad ya no tiene ciudadanos. Los datos están en memoria: se borran al momento y el `AsyncSaver` guarda las filas después.
+- El participante de Residence se registra antes, así que la región ya está borrada cuando se retiran los ciudadanos: `removeMember` sobre una región que no existe cuenta como hecho.
 
 ### Datos y servicio (paso 4.1)
 
