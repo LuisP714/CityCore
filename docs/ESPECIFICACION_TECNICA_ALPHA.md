@@ -221,11 +221,11 @@ Reglas de los cambios de estado:
 - `CityLevelService` (stub): `getLevel(cityId)`; evento `CityLevelChanged`. En Alpha todas las ciudades están en nivel 1 y el evento no se lanza.
 - `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
 - `SiegeService`: `isUnderSiege(cityId)`; eventos `SiegeStarted`, `SiegeEnded(result)`, `SiegeCancelled`.
-- `ResidenceAdapter`: `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)` y `hasRegion(cityId)` (para verificar la eliminación). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`) es propio de la integración, que solo depende de core.
+- `ResidenceAdapter`: `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)`, `hasRegion(cityId)` (para verificar la eliminación), `addMember(cityId, playerId)` y `removeMember(cityId, playerId)` (paso 4.5, métodos `default`). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`) es propio de la integración, que solo depende de core.
   - `ResidenceAdapterImpl` (paso 2.2b) es la única clase que importa la API de Residence. La región de cada ciudad se llama `citycore-<id de la ciudad>` (el id no cambia; el nombre de la ciudad sí podría), su dueño son las tierras del servidor de Residence, se crea en modo admin (sin límites de jugador ni cobro) y ocupa toda la altura del mundo. `setProtection` pone los flags de `residence.protection-flags` en `FALSE` (protegido) o `TRUE` (abierto a todos).
   - `plugin.yml` declara `softdepend: [Residence]`. Si Residence no está instalado se usa `PendingResidenceAdapter` (regiones solo en memoria y consola; los territorios no protegen nada) y se avisa al arrancar.
   - Al arrancar, a cada ciudad con territorio y sin región en Residence se le crea la región con su territorio (por ejemplo, las creadas con el adaptador provisional). El territorio es la fuente de verdad.
-  - **Pendiente (SYS-02):** con Residence real, solo los admins pueden construir dentro de una ciudad; SYS-02 deberá añadir a los ciudadanos como miembros de la región (ampliando `ResidenceAdapter`).
+  - **Miembros (paso 4.5, resuelve el pendiente de SYS-02):** con Residence real, solo los admins podían construir dentro de una ciudad. `addMember` da al jugador, en la región de la ciudad, los flags de `residence.member-flags` (`setPlayerFlag` a `TRUE`; Residence convierte el nombre del jugador a su UUID por dentro); `removeMember` le quita todos sus flags de jugador en la región (solo CityCore se los da). Si la región ya no existe, `removeMember` cuenta como hecho, como `deleteRegion`. Al borrar la región, sus miembros se van con ella. SYS-02 decide cuándo llamarlos (al entrar o salir de una ciudad).
 
 ## Configuración
 
@@ -243,6 +243,7 @@ Reglas de los cambios de estado:
 | `territory.outline.duration` | Segundos que se ve el borde | 10 (provisional) |
 | `territory.outline.spacing` | Bloques entre partículas del borde | 2 (provisional) |
 | `residence.protection-flags` | Flags de Residence que se abren al quitar la protección de una ciudad y se cierran al ponerla | build, destroy, use, container (provisional) |
+| `residence.member-flags` | Flags que recibe cada ciudadano en la región de su ciudad (se le quitan al salir) | build, destroy, use, container (provisional) |
 | `expansion.max-per-command` | Máximo de bloques por `/cc expand` | [definir] |
 | `expansion.price-per-block` | Precio por bloque de superficie nueva | 8 (provisional) |
 | `jp.notice-cooldown` | Segundos entre avisos de "no tienes JP" a un mismo jugador | 3 (provisional) |

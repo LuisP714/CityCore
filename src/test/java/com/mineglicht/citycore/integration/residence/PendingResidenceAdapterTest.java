@@ -85,6 +85,39 @@ class PendingResidenceAdapterTest {
     }
 
     @Test
+    void miembrosDeLaRegion() {
+        PendingResidenceAdapter residence = new PendingResidenceAdapter(LOGGER);
+        UUID player = UUID.randomUUID();
+        residence.createRegion(CITY, SMALL);
+
+        assertTrue(residence.addMember(CITY, player));
+        assertTrue(residence.isMember(CITY, player));
+        assertTrue(residence.removeMember(CITY, player));
+        assertFalse(residence.isMember(CITY, player));
+    }
+
+    @Test
+    void sinRegionNoSeAnadenMiembrosPeroQuitarCuentaComoHecho() {
+        PendingResidenceAdapter residence = new PendingResidenceAdapter(LOGGER);
+        UUID player = UUID.randomUUID();
+
+        assertFalse(residence.addMember(CITY, player));
+        assertTrue(residence.removeMember(CITY, player), "Quitar lo que no existe deja el mismo resultado");
+    }
+
+    @Test
+    void alBorrarLaRegionSeVanSusMiembros() {
+        PendingResidenceAdapter residence = new PendingResidenceAdapter(LOGGER);
+        UUID player = UUID.randomUUID();
+        residence.createRegion(CITY, SMALL);
+        residence.addMember(CITY, player);
+
+        residence.deleteRegion(CITY);
+        residence.createRegion(CITY, SMALL);
+        assertFalse(residence.isMember(CITY, player), "Una región nueva empieza sin miembros");
+    }
+
+    @Test
     void elParticipanteBorraLaRegionAlEliminarLaCiudad() {
         ResidenceAdapter residence = new PendingResidenceAdapter(LOGGER);
         residence.createRegion(CITY, SMALL);
