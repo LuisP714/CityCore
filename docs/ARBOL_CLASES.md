@@ -73,9 +73,11 @@ com.mineglicht.citycore
 │   └── internal/ProgressionModule, StubCityLevelService   todas en nivel 1
 │
 ├── citizenship/                          SYS-02
-│   ├── api/ CitizenshipService, events/ CitizenJoined, CitizenRemoved
+│   ├── api/ CitizenshipService (amplía CitizenLookup), events/ CitizenJoined, CitizenRemoved
 │   └── internal/
-│       ├── CitizenshipRepository
+│       ├── CitizenshipModule, CitizenshipServiceImpl   ciudadanía en memoria; se registra también como CitizenLookup
+│       ├── CitizenshipRepository         tabla citizenship_members (una fila por jugador que tuvo ciudad)
+│       ├── JoinResult                    resultado de entrar: OK, CITY_NOT_FOUND, ALREADY_CITIZEN, CITY_FULL, CITY_NOT_ACCEPTING
 │       ├── CitySelectionGui              persistente tras desconexión
 │       ├── JoinRequirementValidator
 │       ├── InitialPhaseManager

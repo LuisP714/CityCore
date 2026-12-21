@@ -1,0 +1,85 @@
+package com.mineglicht.citycore.citizenship.internal;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.logging.Logger;
+
+import org.bukkit.event.Event;
+
+import com.mineglicht.citycore.cities.api.CitizenLookup;
+import com.mineglicht.citycore.cities.api.CityService;
+import com.mineglicht.citycore.citizenship.api.CitizenshipService;
+import com.mineglicht.citycore.core.module.CityModule;
+import com.mineglicht.citycore.core.service.ServiceRegistry;
+import com.mineglicht.citycore.core.storage.AsyncSaver;
+import com.mineglicht.citycore.core.storage.DatabaseProvider;
+import com.mineglicht.citycore.core.storage.MigrationRunner;
+
+/** Módulo de ciudadanía (SYS-02). */
+public class CitizenshipModule implements CityModule {
+
+    public static final String ID = "citizenship";
+
+    private final ServiceRegistry services;
+    private final Logger logger;
+    private final Consumer<Event> events;
+
+    /** @param events lanza un evento de Bukkit (PluginManager::callEvent) */
+    public CitizenshipModule(ServiceRegistry services, Logger logger, Consumer<Event> events) {
+        this.services = services;
+        this.logger = logger;
+        this.events = events;
+    }
+
+    @Override
+    public String getId() {
+        return ID;
+    }
+
+    @Override
+    public Set<String> getDependencies() {
+        // Por id y no por clase: un módulo no importa el internal de otro.
+        // jp se usa a partir del paso 4.3 (requisito de JP para entrar).
+        return Set.of("cities", "jp");
+    }
+
+    @Override
+    public void onEnable() {
+        // Tablas y datos: el arranque es el único momento en que se espera a la base de datos.
+        MigrationRunner migrations = services.get(MigrationRunner.class);
+        DatabaseProvider database = services.get(DatabaseProvider.class);
+        CitizenshipRepository repository = new CitizenshipRepository();
+        migrations.migrate(CitizenshipRepository.MODULE_ID, CitizenshipRepository.MIGRATIONS).join();
+        List<CitizenshipRepository.Row> rows = database.submit(repository::loadAll).join();
+
+        CityService cities = services.get(CityService.class);
+        CitizenshipServiceImpl citizenship = new CitizenshipServiceImpl(repository, cities, events);
+        citizenship.load(rows);
+
+        // Con el mismo objeto: CitizenshipService para quien quiera la API completa y
+        // CitizenLookup para SYS-01, que desde ahora ya ve a los ciudadanos.
+        services.register(CitizenshipService.class, citizenship);
+        services.register(CitizenLookup.class, citizenship);
+        services.get(AsyncSaver.class).register(ID, citizenship);
+
+        // Ciudadanos de una ciudad que ya no existe (por ejemplo, borrada antes de que la ciudadanía
+        // se retirara al eliminar, paso 4.5): solo se avisa; no se cambia nada automáticamente.
+        for (UUID cityId : citizenship.getCitiesWithCitizens()) {
+            if (cities.getCity(cityId).isEmpty()) {
+                logger.warning("Hay " + citizenship.countCitizens(cityId) + " ciudadanos de una ciudad que no existe ("
+                        + cityId + ").");
+            }
+        }
+
+        long citizens = rows.stream().filter(row -> row.cityId() != null).count();
+        logger.info("Ciudadanía cargada: " + citizens + " ciudadanos (" + rows.size()
+                + " jugadores han tenido ciudad).");
+    }
+
+    @Override
+    public void onDisable() {
+        // El último guardado lo hace CityCore (AsyncSaver.shutdown) después de apagar los módulos.
+    }
+}

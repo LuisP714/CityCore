@@ -129,6 +129,15 @@ Reglas de los cambios de estado:
 - Terreno natural: altura de generación del mundo (`HeightMap.WORLD_SURFACE_WG`, verificar en la versión de Paper usada), nunca las construcciones. Solo se consulta cuando un jugador en fase inicial rompe un bloque.
 - Jugador sin ciudad (Alpha): no vuelve a la fase inicial, no puede crear regiones y solo un administrador le asigna ciudad.
 
+### Datos y servicio (paso 4.1)
+
+- Tabla `citizenship_members` (`player_id` clave, `city_id`), con migración propia del módulo `citizenship`. Una fila por jugador que ha pertenecido alguna vez a una ciudad: con `city_id` es ciudadano de esa ciudad; con `city_id` NULL tuvo ciudad y ya no tiene. Sin fila, nunca tuvo ciudad (fase inicial). Las filas no se borran: quitar la ciudad pone `city_id` a NULL, así se sabe que no vuelve a la fase inicial.
+- `city_id` no es clave foránea a `cities` (es una tabla de otro módulo): al eliminar una ciudad, la ciudadanía la retira el `CityDataParticipant` de SYS-02 (paso 4.5).
+- Los datos se cargan enteros al arrancar (solo hay filas de quien tuvo ciudad) y viven en memoria, con un índice ciudad → ciudadanos para contar sin recorrer todo. Se guardan con el `AsyncSaver` (solo lo que cambió). Todo en el hilo principal.
+- `CitizenshipServiceImpl` se registra en el `ServiceRegistry` como `CitizenshipService` y como `CitizenLookup`: desde el paso 4.1, SYS-01 ve los ciudadanos (`countCitizens`, `getCityByPlayer`, `canAcceptCitizens`).
+- Entrar en una ciudad (solo dentro del módulo: GUI y comandos de administración) devuelve `JoinResult`, por este orden: `CITY_NOT_FOUND` (no existe), `ALREADY_CITIZEN` (ya tiene ciudad, esta u otra; para cambiar hay que quitarla antes), `CITY_FULL` o `CITY_NOT_ACCEPTING` (no pasa `canAcceptCitizens`: llena, o por estado o eliminación), `OK`. Si entra, se lanza `CitizenJoined`. Quitar la ciudad lanza `CitizenRemoved` y no hace nada si el jugador no tenía.
+- Al arrancar se avisa en la consola si hay ciudadanos de una ciudad que ya no existe; no se cambia nada automáticamente.
+
 ## SYS-03 JP
 
 - Saldo por jugador con operaciones atómicas. La obtención por actividad usa probabilidades y cantidades de config, con antiexploit.
@@ -220,6 +229,7 @@ Reglas de los cambios de estado:
 - `EconomyService` (stub): `getBalance(cityId)`, `charge(cityId, amount, reason)` → `OK | INSUFFICIENT_FUNDS | ERROR`, `refund(cityId, amount)`. En Alpha todo cobro da `OK` y se anota en la consola; el saldo es 0. Los montos son enteros (`long`) de GLICHTCOINS.
 - `CityLevelService` (stub): `getLevel(cityId)`; evento `CityLevelChanged`. En Alpha todas las ciudades están en nivel 1 y el evento no se lanza.
 - `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
+- `CitizenshipService` (amplía `CitizenLookup`): `getCityOf(uuid)`, `countCitizens(cityId)`, `getCitizens(cityId)`, `hasHadCity(uuid)`; eventos `CitizenJoined` y `CitizenRemoved` (jugador, ciudad y motivo). Asignar y quitar ciudad no está en la API.
 - `SiegeService`: `isUnderSiege(cityId)`; eventos `SiegeStarted`, `SiegeEnded(result)`, `SiegeCancelled`.
 - `ResidenceAdapter`: `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)` y `hasRegion(cityId)` (para verificar la eliminación). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`) es propio de la integración, que solo depende de core.
   - `ResidenceAdapterImpl` (paso 2.2b) es la única clase que importa la API de Residence. La región de cada ciudad se llama `citycore-<id de la ciudad>` (el id no cambia; el nombre de la ciudad sí podría), su dueño son las tierras del servidor de Residence, se crea en modo admin (sin límites de jugador ni cobro) y ocupa toda la altura del mundo. `setProtection` pone los flags de `residence.protection-flags` en `FALSE` (protegido) o `TRUE` (abierto a todos).
