@@ -11,8 +11,8 @@ Reemplaza al flujo anterior "SYS-01 a SYS-04" (16-12-2026). Lucho (LuisP714) ade
 | 2.2 Residence | `ResidenceAdapter`, `PendingResidenceAdapter`, `ResidenceAdapterImpl` (Residence 5.1.4.1) | Lucho | Hecho |
 | 2.3–2.5 Ciudades | Modelo, `CityStateMachine`, `CityService`, territorio rectangular, `TerritoryService.getCityAt`, expansión con reversión, borde con partículas, `messages.yml` | Lucho | Hecho y probado en el servidor |
 | 3 JP | Saldo, requisitos y costes, obtención, antiexploit | Lucho | Hecho |
-| **4 Ciudadanía** | SYS-02 | **Mardaks** | Hecho (rama `feature/citizenship`; falta probar en el servidor y el PR a `develop`) |
-| **5 Seguridad** | SYS-04 | **Mardaks** | Pendiente (después del paso 4) |
+| **4 Ciudadanía** | SYS-02 | **Mardaks** | Hecho (PR #5 y #6 unidos en `develop`; falta probar en el servidor) |
+| **5 Seguridad** | SYS-04 | **Mardaks** | En curso (5.1 hecho, rama `feature/security`) |
 
 Nombres reales frente al flujo anterior: `CitizenshipLookup` → `CitizenLookup`; `CityDataOwner` → `CityDataParticipant`; `NoopResidenceAdapter` → `PendingResidenceAdapter`; el territorio está en `TerritoryService`, aparte de `CityService`.
 
@@ -82,7 +82,7 @@ security/
 
 Subpasos, uno por vez y cada uno compilando con `mvn -q package`:
 
-- [ ] **5.1 Módulo y API.** `SecurityModule` (depende de core, cities, residence), `SiegeService.isUnderSiege(cityId)` registrado en `ServiceRegistry`, eventos `SiegeStarted`, `SiegeEnded(result)`, `SiegeCancelled`. Claves nuevas en `config.yml` marcadas `# PROVISIONAL`: `siege.vulnerability`, `siege.cooldown-defenders-win`, `siege.cooldown-attackers-win`.
+- [x] **5.1 Módulo y API.** *(Hecho en la rama `feature/security`. Las claves `siege.*` ya estaban en `config.yml` con valores provisionales. `SiegeEnded.Result` es un enum dentro del evento. `SiegeManager` aún no tiene asedios.)* `SecurityModule` (depende de core, cities, residence), `SiegeService.isUnderSiege(cityId)` registrado en `ServiceRegistry`, eventos `SiegeStarted`, `SiegeEnded(result)`, `SiegeCancelled`. Claves nuevas en `config.yml` marcadas `# PROVISIONAL`: `siege.vulnerability`, `siege.cooldown-defenders-win`, `siege.cooldown-attackers-win`.
 - [ ] **5.2 Gólems.** `GolemFactory` crea el Gólem principal y los secundarios de una ciudad, marcados con PDC (ciudad y tipo). `GolemRepository` + tabla `security_golems` con migración propia. `GolemManager` los genera al crear la ciudad (evento `CityCreated`) y para ciudades existentes sin Gólem al arrancar; los elimina con `CityDataParticipant` al borrar la ciudad.
 - [ ] **5.3 Detección del ataque.** `AttackListener`: daño de un jugador no ciudadano (cuerpo a cuerpo, proyectil o explosión que provocó) con la ciudad Activa. Sin jugador responsable no cuenta. Ciudadanos nunca dañan Gólems de su ciudad. Si la ciudad no está Activa, Gólems invulnerables a jugadores.
 - [ ] **5.4 Asedio.** `SiegeStateMachine` + `SiegeManager`: primer golpe → `setState(EN_GUERRA, SYSTEM)` + temporizador `siege.attack-timer` + `SiegeStarted`. Muere el principal antes de tiempo → ganan atacantes; vence el temporizador con el principal vivo → ganan defensores. `SiegeEnded(result)`.

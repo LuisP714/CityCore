@@ -261,6 +261,12 @@ Reglas de los cambios de estado:
 - Flujo: primer golpe → En guerra + temporizador de ataque → si ganan los defensores, En recuperación; si ganan los atacantes, muere el Gólem principal, empieza el cronómetro de vulnerabilidad (configurable) y al terminar se restauran las defensas → En recuperación → Activa.
 - Reinicio del servidor durante un asedio (Alpha): se cancela, se restauran defensas y no hay vencedor.
 
+### Módulo y API (paso 5.1)
+
+- Módulo `security`, depende de `cities` y `residence`. Al arrancar comprueba que `siege.attack-timer`, `siege.vulnerability`, `siege.cooldown-defenders-win` y `siege.cooldown-attackers-win` son mayores que 0 (en segundos) y registra `SiegeService` en el `ServiceRegistry`.
+- Los asedios en curso viven solo en memoria (`SiegeManager`): se cancelan al reiniciar, así que no hay tabla de asedios.
+- Eventos (hilo principal): `SiegeStarted` (ciudad y jugador que dio el primer golpe), `SiegeEnded` (ciudad y resultado `ATTACKERS_WIN` o `DEFENDERS_WIN`, enum `SiegeEnded.Result`), `SiegeCancelled` (ciudad y motivo, sin vencedor). La lista de atacantes no va en `SiegeEnded` mientras no se decida (decisión abierta 5 del flujo).
+
 ## Contratos entre módulos
 
 - `CityService`: `getCity(id)`, `getCityByKey(key)`, `getCityByPlayer(uuid)`, `getCities()`, `getState(id)`, `setState(id, state, cause)`, `getCapacity()`, `countCitizens(id)`, `canAcceptCitizens(id)`. La expansión no está en la API: solo la usa `/cc expand`, dentro del propio módulo (`ExpansionService`).
@@ -269,7 +275,7 @@ Reglas de los cambios de estado:
 - `CityLevelService` (stub): `getLevel(cityId)`; evento `CityLevelChanged`. En Alpha todas las ciudades están en nivel 1 y el evento no se lanza.
 - `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
 - `CitizenshipService` (amplía `CitizenLookup`): `getCityOf(uuid)`, `countCitizens(cityId)`, `getCitizens(cityId)`, `hasHadCity(uuid)`; eventos `CitizenJoined` y `CitizenRemoved` (jugador, ciudad y motivo). Asignar y quitar ciudad no está en la API.
-- `SiegeService`: `isUnderSiege(cityId)`; eventos `SiegeStarted`, `SiegeEnded(result)`, `SiegeCancelled`.
+- `SiegeService`: `isUnderSiege(cityId)`; eventos `SiegeStarted` (ciudad, primer atacante), `SiegeEnded` (ciudad, `Result`: `ATTACKERS_WIN | DEFENDERS_WIN`) y `SiegeCancelled` (ciudad, motivo).
 - `ResidenceAdapter`: `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)`, `hasRegion(cityId)` (para verificar la eliminación), `addMember(cityId, playerId)` y `removeMember(cityId, playerId)` (paso 4.5, métodos `default`). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`) es propio de la integración, que solo depende de core.
   - `ResidenceAdapterImpl` (paso 2.2b) es la única clase que importa la API de Residence. La región de cada ciudad se llama `citycore-<id de la ciudad>` (el id no cambia; el nombre de la ciudad sí podría), su dueño son las tierras del servidor de Residence, se crea en modo admin (sin límites de jugador ni cobro) y ocupa toda la altura del mundo. `setProtection` pone los flags de `residence.protection-flags` en `FALSE` (protegido) o `TRUE` (abierto a todos).
   - `plugin.yml` declara `softdepend: [Residence]`. Si Residence no está instalado se usa `PendingResidenceAdapter` (regiones solo en memoria y consola; los territorios no protegen nada) y se avisa al arrancar.

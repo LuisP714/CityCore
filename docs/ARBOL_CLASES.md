@@ -105,8 +105,9 @@ com.mineglicht.citycore
 │                      EarningListener (minería, cosecha, mobs), DistanceTracker (distancia, cada segundo)
 │
 └── security/                             SYS-04
-    ├── api/ SiegeService, events/ SiegeStarted, SiegeEnded, SiegeCancelled
+    ├── api/ SiegeService, events/ SiegeStarted, SiegeEnded (con el enum Result), SiegeCancelled
     └── internal/
+        ├── SecurityModule                depende de cities y residence; comprueba las duraciones siege.*
         ├── golem/ GolemManager, GolemFactory, GolemRepository
         ├── siege/ SiegeManager, SiegeStateMachine, AttackListener
         ├── VulnerabilityService
