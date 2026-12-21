@@ -4,7 +4,8 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 
 ## Arquitectura
 
-- Plataforma: Minecraft 26.3 con Paper 26.3 (dependencia `paper-api` 26.3), Java 25. Residence 6.0.4.2.
+- Plataforma: Minecraft 26.3 con Paper 26.3 (dependencia `paper-api` 26.3), Java 25. Residence 5.1.4.1 (con CMILib), opcional.
+  - El `.jar` de Residence no está en ningún repositorio público ni se sube a Git (`/*.jar` en `.gitignore`). Cada desarrollador lo deja en la raíz del proyecto y lo instala una vez en su repositorio local de Maven: `mvn install:install-file -Dfile=Residence5.1.4.1.jar -DgroupId=com.bekvon.bukkit -DartifactId=residence -Dversion=5.1.4.1 -Dpackaging=jar -DgeneratePom=true`. En el `pom.xml` va como `provided`: en el servidor lo aporta el plugin.
 - Un paquete por módulo, con `api` (interfaces, modelos de solo lectura y eventos) e `internal`. Ningún módulo importa el `internal` de otro.
 - Los módulos se comunican por `ServiceRegistry` y eventos propios. `ModuleManager` los carga según sus dependencias.
 - Carga de módulos (`core/module`):
@@ -221,7 +222,10 @@ Reglas de los cambios de estado:
 - `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
 - `SiegeService`: `isUnderSiege(cityId)`; eventos `SiegeStarted`, `SiegeEnded(result)`, `SiegeCancelled`.
 - `ResidenceAdapter`: `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)` y `hasRegion(cityId)` (para verificar la eliminación). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`) es propio de la integración, que solo depende de core.
-  - **Provisional:** mientras no se integre el `.jar` de Residence 6.0.4.2, `PendingResidenceAdapter` guarda las regiones solo en memoria y anota cada operación en la consola; los territorios no protegen nada en el mundo.
+  - `ResidenceAdapterImpl` (paso 2.2b) es la única clase que importa la API de Residence. La región de cada ciudad se llama `citycore-<id de la ciudad>` (el id no cambia; el nombre de la ciudad sí podría), su dueño son las tierras del servidor de Residence, se crea en modo admin (sin límites de jugador ni cobro) y ocupa toda la altura del mundo. `setProtection` pone los flags de `residence.protection-flags` en `FALSE` (protegido) o `TRUE` (abierto a todos).
+  - `plugin.yml` declara `softdepend: [Residence]`. Si Residence no está instalado se usa `PendingResidenceAdapter` (regiones solo en memoria y consola; los territorios no protegen nada) y se avisa al arrancar.
+  - Al arrancar, a cada ciudad con territorio y sin región en Residence se le crea la región con su territorio (por ejemplo, las creadas con el adaptador provisional). El territorio es la fuente de verdad.
+  - **Pendiente (SYS-02):** con Residence real, solo los admins pueden construir dentro de una ciudad; SYS-02 deberá añadir a los ciudadanos como miembros de la región (ampliando `ResidenceAdapter`).
 
 ## Configuración
 
@@ -238,6 +242,7 @@ Reglas de los cambios de estado:
 | `territory.outline.show-on-change` | Mostrar el borde con partículas al crear y expandir | true |
 | `territory.outline.duration` | Segundos que se ve el borde | 10 (provisional) |
 | `territory.outline.spacing` | Bloques entre partículas del borde | 2 (provisional) |
+| `residence.protection-flags` | Flags de Residence que se abren al quitar la protección de una ciudad y se cierran al ponerla | build, destroy, use, container (provisional) |
 | `expansion.max-per-command` | Máximo de bloques por `/cc expand` | [definir] |
 | `expansion.price-per-block` | Precio por bloque de superficie nueva | 8 (provisional) |
 | `jp.notice-cooldown` | Segundos entre avisos de "no tienes JP" a un mismo jugador | 3 (provisional) |

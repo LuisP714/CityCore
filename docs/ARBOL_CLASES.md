@@ -60,8 +60,8 @@ com.mineglicht.citycore
 ├── integration/residence/
 │   ├── ResidenceAdapter                  interfaz propia (+ RegionBounds: rectángulo de la región)
 │   ├── ResidenceModule                   registra el adaptador
-│   ├── PendingResidenceAdapter           PROVISIONAL hasta tener el .jar: solo en memoria y consola
-│   ├── ResidenceAdapterImpl
+│   ├── PendingResidenceAdapter           si Residence no está instalado: solo en memoria y consola
+│   ├── ResidenceAdapterImpl              Residence 5.1.4.1 real (región citycore-<id>, flags de protección)
 │   └── ResidenceDataParticipant          borra regiones al eliminar ciudad
 │
 ├── economy/                              SYS-05 (stub)
