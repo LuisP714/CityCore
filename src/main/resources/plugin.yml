@@ -3,6 +3,9 @@ version: '1.0.0'
 main: com.mineglicht.citycore.CityCore
 api-version: '26.3'
 
+# Residence es opcional: si está instalado, arranca antes que CITYCORE y protege los territorios.
+softdepend: [Residence]
+
 description: Modular city management system.
 author: Mineglicht
 

@@ -33,6 +33,18 @@
             <scope>provided</scope>
         </dependency>
 
+        <!-- Residence: no está en ningún repositorio público. Cada desarrollador lo instala
+             en su repositorio local una vez (ver docs/ESPECIFICACION_TECNICA_ALPHA.md):
+             mvn install:install-file -Dfile=Residence5.1.4.1.jar -DgroupId=com.bekvon.bukkit
+                 -DartifactId=residence -Dversion=5.1.4.1 -Dpackaging=jar -DgeneratePom=true
+             "provided": en el servidor lo aporta el plugin Residence, no entra en nuestro .jar. -->
+        <dependency>
+            <groupId>com.bekvon.bukkit</groupId>
+            <artifactId>residence</artifactId>
+            <version>5.1.4.1</version>
+            <scope>provided</scope>
+        </dependency>
+
         <!-- Pruebas unitarias: solo se usa al compilar las pruebas, no entra en el .jar -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>

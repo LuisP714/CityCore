@@ -91,8 +91,8 @@ public final class CityCore extends JavaPlugin {
             // Stubs de Alpha: economía (SYS-05) y progresión (SYS-06).
             moduleManager.registerModule(new EconomyModule(services, getLogger()));
             moduleManager.registerModule(new ProgressionModule(services, getLogger()));
-            // Integración con Residence (adaptador provisional hasta tener el .jar de Residence).
-            moduleManager.registerModule(new ResidenceModule(services, getLogger()));
+            // Integración con Residence (adaptador real si Residence está instalado; si no, el provisional).
+            moduleManager.registerModule(new ResidenceModule(services, getLogger(), getServer()));
             // Ciudades (SYS-01). Recibe el plugin (tareas repetidas: bordes con partículas),
             // cómo ejecutar en el hilo principal y cómo lanzar eventos.
             moduleManager.registerModule(new CitiesModule(services, getLogger(), this,

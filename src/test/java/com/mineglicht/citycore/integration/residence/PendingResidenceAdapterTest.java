@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Proxy;
 import java.util.UUID;
 import java.util.logging.Logger;
 
+import org.bukkit.Server;
+import org.bukkit.plugin.PluginManager;
 import org.junit.jupiter.api.Test;
 
 import com.mineglicht.citycore.core.service.ServiceRegistry;
@@ -55,12 +58,30 @@ class PendingResidenceAdapterTest {
     }
 
     @Test
-    void elModuloRegistraElAdaptadorEnOnLoad() {
+    void sinResidenceInstaladoElModuloRegistraElProvisionalEnOnLoad() {
         ServiceRegistry services = new ServiceRegistry();
 
-        new ResidenceModule(services, LOGGER).onLoad();
+        new ResidenceModule(services, LOGGER, serverWithoutResidence()).onLoad();
 
         assertInstanceOf(PendingResidenceAdapter.class, services.get(ResidenceAdapter.class));
+    }
+
+    /** Servidor falso: solo responde que no hay ningún plugin llamado Residence. */
+    private static Server serverWithoutResidence() {
+        PluginManager plugins = (PluginManager) Proxy.newProxyInstance(PluginManager.class.getClassLoader(),
+                new Class<?>[] {PluginManager.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("getPlugin")) {
+                        return null;
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
+        return (Server) Proxy.newProxyInstance(Server.class.getClassLoader(), new Class<?>[] {Server.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("getPluginManager")) {
+                        return plugins;
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.mineglicht.citycore.cities.internal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
@@ -23,10 +24,12 @@ import com.mineglicht.citycore.cities.internal.commands.ExpandCommand;
 import com.mineglicht.citycore.cities.internal.commands.SetSpawnCommand;
 import com.mineglicht.citycore.cities.internal.commands.SetSpecializationCommand;
 import com.mineglicht.citycore.cities.internal.commands.SetStateCommand;
+import com.mineglicht.citycore.cities.territory.api.Territory;
 import com.mineglicht.citycore.cities.territory.api.TerritoryService;
 import com.mineglicht.citycore.cities.territory.internal.ExpansionService;
 import com.mineglicht.citycore.cities.territory.internal.SizeLimits;
 import com.mineglicht.citycore.cities.territory.internal.TerritoryOutline;
+import com.mineglicht.citycore.cities.territory.internal.TerritoryRegions;
 import com.mineglicht.citycore.cities.territory.internal.TerritoryRepository;
 import com.mineglicht.citycore.cities.territory.internal.TerritoryServiceImpl;
 import com.mineglicht.citycore.core.admin.AuditLog;
@@ -128,10 +131,21 @@ public class CitiesModule implements CityModule {
         saver.register(ID + ".territory", territories);
 
         // Ciudades creadas antes del paso 2.4 no tienen territorio: se avisa.
+        // Ciudades sin región de Residence (creadas con el adaptador provisional, o borrada a mano
+        // en Residence): se les crea ya, con su territorio. El territorio es la fuente de verdad.
+        ResidenceAdapter residence = services.get(ResidenceAdapter.class);
         for (City city : loaded) {
-            if (territories.getTerritory(city.id()).isEmpty()) {
+            Optional<Territory> territory = territories.getTerritory(city.id());
+            if (territory.isEmpty()) {
                 logger.warning("La ciudad " + city.name() + " no tiene territorio (se creó antes de que existiera). "
                         + "Elimínala y vuelve a crearla.");
+            } else if (!residence.hasRegion(city.id())) {
+                if (residence.createRegion(city.id(), TerritoryRegions.toBounds(territory.get()))) {
+                    logger.info("Región de Residence creada para la ciudad " + city.name() + ".");
+                } else {
+                    logger.warning("No se pudo crear la región de Residence de la ciudad " + city.name()
+                            + ": su territorio no está protegido.");
+                }
             }
         }
 
