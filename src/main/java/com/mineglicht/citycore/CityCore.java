@@ -103,7 +103,8 @@ public final class CityCore extends JavaPlugin {
             moduleManager.registerModule(new JpModule(services, getLogger(), this,
                     getServer().getPluginManager()::callEvent));
             // Ciudadanía (SYS-02). Depende de cities y jp; registra CitizenLookup para SYS-01.
-            moduleManager.registerModule(new CitizenshipModule(services, getLogger(),
+            // Recibe el plugin para registrar sus listeners (fase inicial).
+            moduleManager.registerModule(new CitizenshipModule(services, getLogger(), this,
                     getServer().getPluginManager()::callEvent));
             //         >>>>><<<<
 

@@ -6,11 +6,16 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
+import org.bukkit.plugin.Plugin;
 
 import com.mineglicht.citycore.cities.api.CitizenLookup;
 import com.mineglicht.citycore.cities.api.CityService;
 import com.mineglicht.citycore.citizenship.api.CitizenshipService;
+import com.mineglicht.citycore.core.config.ConfigManager;
+import com.mineglicht.citycore.core.message.MessageService;
 import com.mineglicht.citycore.core.module.CityModule;
 import com.mineglicht.citycore.core.service.ServiceRegistry;
 import com.mineglicht.citycore.core.storage.AsyncSaver;
@@ -24,12 +29,19 @@ public class CitizenshipModule implements CityModule {
 
     private final ServiceRegistry services;
     private final Logger logger;
+    private final Plugin plugin;
     private final Consumer<Event> events;
+    /** Restricciones de la fase inicial; al apagar devuelve los permisos quitados. */
+    private InitialPhaseManager phase;
 
-    /** @param events lanza un evento de Bukkit (PluginManager::callEvent) */
-    public CitizenshipModule(ServiceRegistry services, Logger logger, Consumer<Event> events) {
+    /**
+     * @param plugin para registrar los listeners
+     * @param events lanza un evento de Bukkit (PluginManager::callEvent)
+     */
+    public CitizenshipModule(ServiceRegistry services, Logger logger, Plugin plugin, Consumer<Event> events) {
         this.services = services;
         this.logger = logger;
+        this.plugin = plugin;
         this.events = events;
     }
 
@@ -47,6 +59,10 @@ public class CitizenshipModule implements CityModule {
 
     @Override
     public void onEnable() {
+        ConfigManager config = services.get(ConfigManager.class);
+        // Se comprueba ya, para que un error en config.yml se vea al arrancar y no al minar.
+        maxDepth(config);
+
         // Tablas y datos: el arranque es el único momento en que se espera a la base de datos.
         MigrationRunner migrations = services.get(MigrationRunner.class);
         DatabaseProvider database = services.get(DatabaseProvider.class);
@@ -63,6 +79,16 @@ public class CitizenshipModule implements CityModule {
         services.register(CitizenshipService.class, citizenship);
         services.register(CitizenLookup.class, citizenship);
         services.get(AsyncSaver.class).register(ID, citizenship);
+
+        // Fase inicial (paso 4.2).
+        phase = new InitialPhaseManager(citizenship, plugin);
+        NaturalTerrainHeight terrain = new NaturalTerrainHeight(new NamespacedKey(plugin, "natural-height"));
+        plugin.getServer().getPluginManager().registerEvents(new InitialPhaseListener(phase, terrain,
+                () -> maxDepth(config), services.get(MessageService.class), plugin.getServer()), plugin);
+        // Jugadores ya conectados (por ejemplo, tras recargar el plugin): no pasarán por PlayerJoinEvent.
+        for (Player player : plugin.getServer().getOnlinePlayers()) {
+            phase.refreshRegionPermission(player);
+        }
 
         // Ciudadanos de una ciudad que ya no existe (por ejemplo, borrada antes de que la ciudadanía
         // se retirara al eliminar, paso 4.5): solo se avisa; no se cambia nada automáticamente.
@@ -81,5 +107,18 @@ public class CitizenshipModule implements CityModule {
     @Override
     public void onDisable() {
         // El último guardado lo hace CityCore (AsyncSaver.shutdown) después de apagar los módulos.
+        if (phase != null) {
+            phase.releaseAll(plugin.getServer().getOnlinePlayers());
+        }
+    }
+
+    /** citizenship.initial-phase.max-depth, leído en cada uso (así /cc reload lo cambia) y comprobado. */
+    private static int maxDepth(ConfigManager config) {
+        int value = config.getInt("citizenship.initial-phase.max-depth");
+        if (value < 0) {
+            throw new IllegalStateException(
+                    "La clave 'citizenship.initial-phase.max-depth' de config.yml debe ser 0 o más.");
+        }
+        return value;
     }
 }

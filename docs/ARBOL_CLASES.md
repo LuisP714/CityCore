@@ -80,9 +80,9 @@ com.mineglicht.citycore
 │       ├── JoinResult                    resultado de entrar: OK, CITY_NOT_FOUND, ALREADY_CITIZEN, CITY_FULL, CITY_NOT_ACCEPTING
 │       ├── CitySelectionGui              persistente tras desconexión
 │       ├── JoinRequirementValidator
-│       ├── InitialPhaseManager
-│       ├── InitialPhaseListener          Nether/End, reclamar territorio, profundidad
-│       └── NaturalTerrainHeight          altura de generación del mundo
+│       ├── InitialPhaseManager           quién está en fase inicial; quita residence.create a quien no tiene ciudad
+│       ├── InitialPhaseListener          Nether/End, profundidad, permiso de regiones al conectarse y al cambiar de ciudad
+│       └── NaturalTerrainHeight          altura natural apuntada una vez por chunk (PDC), no WORLD_SURFACE_WG
 │
 ├── jp/                                   SYS-03
 │   ├── api/ JpService, SpendResult, events/ JpChanged

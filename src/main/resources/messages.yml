@@ -252,3 +252,10 @@ jp:
     harvest: "<aqua>+<amount> JP</aqua> <dark_gray>· cosecha · saldo</dark_gray> <aqua><balance> JP"
     mob-kill: "<aqua>+<amount> JP</aqua> <dark_gray>· combate · saldo</dark_gray> <aqua><balance> JP"
     distance: "<aqua>+<amount> JP</aqua> <dark_gray>· recorrido · saldo</dark_gray> <aqua><balance> JP"
+
+# Fase inicial (jugadores que nunca han tenido ciudad). Van a la barra de acción.
+initial-phase:
+  # Al intentar ir al Nether o al End.
+  nether-end: "<dark_purple>No puedes ir al Nether ni al End hasta que pertenezcas a una ciudad."
+  # Al intentar minar demasiado hondo: <depth> (máximo de bloques bajo el terreno natural)
+  too-deep: "<dark_purple>No puedes minar a más de <light_purple><depth></light_purple> bloques bajo el terreno hasta que pertenezcas a una ciudad."

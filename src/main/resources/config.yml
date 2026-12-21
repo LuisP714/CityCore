@@ -195,6 +195,13 @@ jp:
       amount: 1
       cooldown: 0
 
+citizenship:
+  # Fase inicial: jugadores que nunca han pertenecido a una ciudad.
+  initial-phase:
+    # Máximo de bloques bajo el terreno natural a los que pueden minar.
+    # Con 30 y la superficie en Y 64, se puede minar hasta Y 34.
+    max-depth: 30
+
 siege:
   # Duración del temporizador de ataque, en segundos.
   attack-timer: 600

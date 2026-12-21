@@ -68,3 +68,7 @@ permissions:
   citycore.admin.jp.bypass:
     description: Ignorar los requisitos y costes de JP (minería, fabricación, equipamiento, uso).
     default: false
+  # Igual que el anterior: nadie lo tiene por defecto, para poder probar la fase inicial con una cuenta OP.
+  citycore.admin.initialphase.bypass:
+    description: Ignorar las restricciones de la fase inicial y de no tener ciudad (Nether/End, profundidad, crear residencias).
+    default: false

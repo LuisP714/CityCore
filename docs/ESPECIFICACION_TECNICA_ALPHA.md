@@ -126,7 +126,16 @@ Reglas de los cambios de estado:
 
 - Un jugador pertenece a una sola ciudad. El ingreso es por GUI de selección que se reabre al reconectar, y valida capacidad y requisitos de JP.
 - SYS-02 aplica las restricciones de la fase inicial: sin protección de Residence, sin reclamar territorio, sin Nether ni End, sin minar a más de 30 bloques bajo el terreno natural.
-- Terreno natural: altura de generación del mundo (`HeightMap.WORLD_SURFACE_WG`, verificar en la versión de Paper usada), nunca las construcciones. Solo se consulta cuando un jugador en fase inicial rompe un bloque.
+- Terreno natural: altura de generación del mundo, nunca las construcciones. **Verificado (paso 4.2): `HeightMap.WORLD_SURFACE_WG` no sirve.** Existe en Paper 26.3, pero Minecraft solo conserva los mapas "WG" mientras genera el chunk; en un chunk ya generado se recalculan con los bloques actuales (construcciones y pozos incluidos), y la API de Paper no da la altura generada. Con la superficie actual, cavar un pozo bajaría la superficie con el jugador y no habría límite. Solución aprobada:
+  - La superficie se apunta una vez por chunk y ya no cambia: 256 alturas (una por columna) en el `PersistentDataContainer` del chunk (`citycore:natural-height`), guardadas con el mundo.
+  - Chunk nuevo: se apunta al generarse (`ChunkLoadEvent` con `isNewChunk`, solo mundos normales), antes de que nadie construya. Es exacto.
+  - Chunk que ya existía: se apunta la primera vez que un jugador en fase inicial rompe un bloque en él. Si ya había construcciones o pozos, el valor queda desviado (aceptado en Alpha).
+  - Mapa de altura: `MOTION_BLOCKING_NO_LEAVES` (sin hojas; el agua cuenta como superficie, como en `WORLD_SURFACE_WG`).
+- Profundidad (paso 4.2): un jugador en fase inicial no puede romper un bloque si `altura natural − Y del bloque > citizenship.initial-phase.max-depth` (con 30 y superficie en Y 64 se mina hasta Y 34). Solo en mundos normales (en el Nether la superficie sería el techo de bedrock).
+- Nether y End (paso 4.2): a un jugador en fase inicial se le cancela cualquier viaje a esas dimensiones desde otro mundo, por portal o por teletransporte (así `/tpa` o `/tp` no se lo saltan). Los teletransportes dentro del mismo mundo (perlas de ender) no se tocan. Quien ya estaba allí (por ejemplo, antes de instalar el plugin) no se expulsa: solo no puede volver a entrar.
+- Crear regiones (paso 4.2): a todo jugador sin ciudad (en fase inicial o que la perdió) se le quita el permiso de Residence `residence.create` con un `PermissionAttachment` de Bukkit, y se le devuelve al entrar en una ciudad. No hace falta tocar `ResidenceAdapter` ni la API de Residence. Se recalcula al conectarse y con `CitizenJoined` / `CitizenRemoved`.
+- Los avisos de la fase inicial van a la barra de acción (`initial-phase.*` en `messages.yml`): un portal puede reintentar el viaje muchas veces seguidas.
+- `citycore.admin.initialphase.bypass` libra de las restricciones de la fase inicial y de no tener ciudad. Nadie lo tiene por defecto (tampoco los OP), como `citycore.admin.jp.bypass`, para poder probar con una cuenta OP. Se comprueba en cada acción; para el permiso de crear regiones, al conectarse o al cambiar de ciudad.
 - Jugador sin ciudad (Alpha): no vuelve a la fase inicial, no puede crear regiones y solo un administrador le asigna ciudad.
 
 ### Datos y servicio (paso 4.1)
@@ -263,6 +272,7 @@ Reglas de los cambios de estado:
 | `jp.earning.harvest` | Cultivos (`crops`), `chance`, `amount`, `cooldown` | valores provisionales |
 | `jp.earning.mob-kill` | `chance`, `amount`, `cooldown` y orígenes de aparición excluidos (`excluded-spawn-reasons`) | valores provisionales |
 | `jp.earning.distance` | Cada cuántos bloques (`every`), tope por segundo (`max-per-second`), `chance`, `amount`, `cooldown` | valores provisionales |
+| `citizenship.initial-phase.max-depth` | Máximo de bloques bajo el terreno natural a los que puede minar un jugador en fase inicial | 30 |
 | `siege.attack-timer` | Duración del temporizador de ataque | 600 s |
 | `siege.vulnerability` | Duración de la vulnerabilidad | [definir] |
 | `siege.cooldown-defenders-win` | Recuperación si ganan los defensores | [definir] |
