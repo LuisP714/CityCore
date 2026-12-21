@@ -59,7 +59,7 @@ permissions:
     description: Cambiar la especialización de una ciudad con /cc setspecialization.
     default: op
   citycore.admin.expand:
-    description: "PROVISIONAL: expandir la ciudad en la que estás sin ser ciudadano (hasta el paso 4)."
+    description: Expandir la ciudad en la que estás sin ser ciudadano.
     default: op
   citycore.admin.jp:
     description: Ver, dar, quitar y fijar el saldo de JP de cualquier jugador con /cc jp.

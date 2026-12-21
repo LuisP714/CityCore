@@ -25,8 +25,9 @@ import com.mineglicht.citycore.core.message.MessageService;
  * /cc expand &lt;bloques&gt;: un ciudadano, dentro del territorio de su ciudad,
  * avanza el lado hacia el que mira.
  *
- * PROVISIONAL: con citycore.admin.expand se puede expandir la ciudad en la que
- * estás aunque no seas ciudadano (para probar antes de que exista la ciudadanía).
+ * Administración: con citycore.admin.expand se puede expandir la ciudad en la
+ * que estás aunque no seas ciudadano (para arreglar territorios sin ocupar una
+ * plaza). Las validaciones y el cobro son los mismos y queda en la auditoría.
  */
 public class ExpandCommand implements SubCommand {
 
@@ -110,7 +111,7 @@ public class ExpandCommand implements SubCommand {
 
     /**
      * Ciudad a expandir: la del jugador, si está dentro de su territorio; si no,
-     * y tiene el permiso provisional, la ciudad en la que está.
+     * y tiene el permiso de administración, la ciudad en la que está.
      */
     private Optional<UUID> findCity(Player player, CityLocation position) {
         Optional<City> own = cities.getCityByPlayer(player.getUniqueId());

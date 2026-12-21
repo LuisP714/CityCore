@@ -11,7 +11,7 @@ Reemplaza al flujo anterior "SYS-01 a SYS-04" (16-12-2026). Lucho (LuisP714) ade
 | 2.2 Residence | `ResidenceAdapter`, `PendingResidenceAdapter`, `ResidenceAdapterImpl` (Residence 5.1.4.1) | Lucho | Hecho |
 | 2.3–2.5 Ciudades | Modelo, `CityStateMachine`, `CityService`, territorio rectangular, `TerritoryService.getCityAt`, expansión con reversión, borde con partículas, `messages.yml` | Lucho | Hecho y probado en el servidor |
 | 3 JP | Saldo, requisitos y costes, obtención, antiexploit | Lucho | Hecho |
-| **4 Ciudadanía** | SYS-02 | **Mardaks** | En curso (4.1 a 4.5 hechos, rama `feature/citizenship`) |
+| **4 Ciudadanía** | SYS-02 | **Mardaks** | Hecho (rama `feature/citizenship`; falta probar en el servidor y el PR a `develop`) |
 | **5 Seguridad** | SYS-04 | **Mardaks** | Pendiente (después del paso 4) |
 
 Nombres reales frente al flujo anterior: `CitizenshipLookup` → `CitizenLookup`; `CityDataOwner` → `CityDataParticipant`; `NoopResidenceAdapter` → `PendingResidenceAdapter`; el territorio está en `TerritoryService`, aparte de `CityService`.
@@ -50,7 +50,7 @@ Consume: `CityService` (`canAcceptCitizens`, `getCities`, spawn), `JpService` (r
 - [x] **4.3 Ingreso por GUI.** *(Hecho. JP mínimos sin gastar y desbloqueo permanente; la GUI se reabre sola al cerrarla salvo si no hay plazas; invulnerable mientras elige. Ver la especificación, "Ingreso por GUI".)* `JoinRequirementValidator` (requisito de JP con `JpService.meets` y plaza con `canAcceptCitizens`). `CitySelectionGui` con las ciudades disponibles; se reabre al reconectar mientras el jugador cumpla el requisito y no tenga ciudad. Al entrar: registrar ciudadanía, terminar la fase inicial, teletransportar al spawn de la ciudad y lanzar `CitizenJoined`. Sin plaza, sigue esperando.
 - [x] **4.4 Administración.** *(Hecho: `/cc citizen <jugador> | set <jugador> <ciudad> | remove <jugador>` con `citycore.admin.citizen`. Asignar respeta capacidad y estado; un desconectado no se teletransporta al volver.)* Comandos de asignar y quitar ciudad a un jugador (proponer la sintaxis antes; la especificación dice que se definen en el paso 4), con permisos y `AuditLog`. Quitar: el jugador conserva sus datos, se queda donde está y queda sin ciudad. Reasignar: comprueba capacidad y teletransporta al nuevo spawn.
 - [x] **4.5 Residence y eliminación.** *(Hecho. `ResidenceAdapter.addMember` / `removeMember` en la rama aparte `feature/residence-members` (PR para Luis), unida a `feature/citizenship`. `CitizenRegionSync` y `CitizenshipDataParticipant` en Ciudadanía.)* Añadir a los ciudadanos como miembros de la región de su ciudad, ampliando `ResidenceAdapter` (PR pequeño aparte, avisando a Lucho). `CityDataParticipant` de ciudadanía: al eliminar una ciudad, retirar la ciudadanía de todos sus integrantes y verificarlo.
-- [ ] **4.6 Limpieza y pruebas.** Quitar o restringir el permiso provisional `citycore.admin.expand` si ya no hace falta (consultarlo con Lucho). Tests unitarios en `src/test/java`; actualizar la sección "Estado" de `CLAUDE.md` y las decisiones en la especificación.
+- [x] **4.6 Limpieza y pruebas.** *(Hecho. `citycore.admin.expand` queda como permiso definitivo de administración (a confirmar con Lucho). La lógica tiene tests unitarios; GUI, listeners y comandos dependen de Bukkit y se prueban en el servidor.)* Quitar o restringir el permiso provisional `citycore.admin.expand` si ya no hace falta (consultarlo con Lucho). Tests unitarios en `src/test/java`; actualizar la sección "Estado" de `CLAUDE.md` y las decisiones en la especificación.
 
 **Listo cuando:** en el servidor de pruebas un jugador nuevo está en fase inicial con sus restricciones, junta el JP requerido, elige ciudad en la GUI (que reaparece al reconectar), entra, aparece en `/cc info` de la ciudad, puede construir en su territorio, y un admin puede quitarle y reasignarle la ciudad; al eliminar la ciudad sus ciudadanos quedan sin ciudad.
 
@@ -109,7 +109,7 @@ Fuera de Alpha (no implementar): habilidades de los Gólems, saqueo, recompensas
 - **`CitizenLookup`** (en `cities/api`): la implementa ciudadanía en el paso 4. No hace falta tocar `cities/`.
 - **Ingreso durante un asedio:** ya resuelto en SYS-01 (`canAcceptCitizens` rechaza ciudades En guerra).
 - **`ResidenceAdapter`:** ciudadanía necesita añadir y quitar miembros de la región; seguridad solo usa `setProtection`. El método nuevo va en un PR pequeño aparte revisado por Lucho.
-- **Permiso provisional `citycore.admin.expand`:** se decide con Lucho qué hacer con él al terminar el paso 4.
+- **Permiso `citycore.admin.expand`:** en el paso 4.6 se dejó como permiso definitivo de administración (expandir la ciudad en la que estás sin ser ciudadano, para no ocupar plaza). Falta que Lucho lo confirme.
 
 ## Git
 
