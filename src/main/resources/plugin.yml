@@ -39,6 +39,7 @@ permissions:
       citycore.admin.setspecialization: true
       citycore.admin.expand: true
       citycore.admin.jp: true
+      citycore.admin.citizen: true
   citycore.admin.reload:
     description: Recargar config.yml con /cc reload.
     default: op
@@ -62,6 +63,9 @@ permissions:
     default: op
   citycore.admin.jp:
     description: Ver, dar, quitar y fijar el saldo de JP de cualquier jugador con /cc jp.
+    default: op
+  citycore.admin.citizen:
+    description: Consultar, asignar, reasignar y quitar la ciudad de un jugador con /cc citizen.
     default: op
   # Nadie lo tiene por defecto (tampoco los OP): si no, al probar en supervivencia nunca se cobraría.
   # El modo creativo ya ignora requisitos y costes.

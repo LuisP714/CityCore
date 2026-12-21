@@ -196,6 +196,69 @@ class CitizenshipServiceImplTest {
         assertNotNull(citizenship.snapshot(), "Vuelve a estar pendiente");
     }
 
+    // ---------- Reasignar (administración, paso 4.4) ----------
+
+    @Test
+    void reasignarAOtraCiudad() {
+        citizenship.join(ANA, lugo, "x");
+        events.clear();
+
+        assertEquals(JoinResult.OK, citizenship.reassign(ANA, fresno, "admin"));
+        assertEquals(Optional.of(fresno), citizenship.getCityOf(ANA));
+        assertEquals(0, citizenship.countCitizens(lugo));
+        assertEquals(1, citizenship.countCitizens(fresno));
+
+        CitizenRemoved removed = assertInstanceOf(CitizenRemoved.class, events.get(0));
+        assertEquals(lugo, removed.getCityId());
+        CitizenJoined joined = assertInstanceOf(CitizenJoined.class, events.get(1));
+        assertEquals(fresno, joined.getCityId());
+    }
+
+    @Test
+    void reasignarAUnaCiudadLlenaNoLeDejaSinCiudad() {
+        cities.capacity = 1;
+        citizenship.join(LUIS, fresno, "x");
+        citizenship.join(ANA, lugo, "x");
+        events.clear();
+
+        assertEquals(JoinResult.CITY_FULL, citizenship.reassign(ANA, fresno, "admin"));
+        assertEquals(Optional.of(lugo), citizenship.getCityOf(ANA), "Sigue en su ciudad");
+        assertTrue(events.isEmpty());
+    }
+
+    @Test
+    void reasignarAUnaCiudadQueNoAcepta() {
+        citizenship.join(ANA, lugo, "x");
+        cities.setState(fresno, CityState.AT_WAR);
+        assertEquals(JoinResult.CITY_NOT_ACCEPTING, citizenship.reassign(ANA, fresno, "admin"));
+        assertEquals(Optional.of(lugo), citizenship.getCityOf(ANA));
+    }
+
+    @Test
+    void reasignarASuMismaCiudadNoHaceNada() {
+        citizenship.join(ANA, lugo, "x");
+        events.clear();
+        assertEquals(JoinResult.ALREADY_CITIZEN, citizenship.reassign(ANA, lugo, "admin"));
+        assertTrue(events.isEmpty());
+    }
+
+    @Test
+    void reasignarAQuienNoTieneCiudadEsAsignar() {
+        assertEquals(JoinResult.OK, citizenship.reassign(ANA, lugo, "admin"));
+        assertEquals(Optional.of(lugo), citizenship.getCityOf(ANA));
+        assertTrue(citizenship.hasHadCity(ANA), "Termina la fase inicial");
+
+        citizenship.remove(ANA, "admin");
+        assertEquals(JoinResult.OK, citizenship.reassign(ANA, fresno, "admin"), "Quien perdió su ciudad también");
+    }
+
+    @Test
+    void reasignarAUnaCiudadQueNoExiste() {
+        citizenship.join(ANA, lugo, "x");
+        assertEquals(JoinResult.CITY_NOT_FOUND, citizenship.reassign(ANA, UUID.randomUUID(), "admin"));
+        assertEquals(Optional.of(lugo), citizenship.getCityOf(ANA));
+    }
+
     // ---------- Selección desbloqueada (paso 4.3) ----------
 
     @Test

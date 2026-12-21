@@ -14,6 +14,9 @@ import org.bukkit.plugin.Plugin;
 import com.mineglicht.citycore.cities.api.CitizenLookup;
 import com.mineglicht.citycore.cities.api.CityService;
 import com.mineglicht.citycore.citizenship.api.CitizenshipService;
+import com.mineglicht.citycore.citizenship.internal.commands.CitizenCommand;
+import com.mineglicht.citycore.core.admin.AuditLog;
+import com.mineglicht.citycore.core.command.CommandRegistry;
 import com.mineglicht.citycore.core.config.ConfigManager;
 import com.mineglicht.citycore.core.message.MessageService;
 import com.mineglicht.citycore.core.module.CityModule;
@@ -99,6 +102,10 @@ public class CitizenshipModule implements CityModule {
         gui = new CitySelectionGui(cities, citizenship, messages, plugin.getServer());
         CitySelectionListener selection = new CitySelectionListener(gui, validator, messages, plugin);
         pluginManager.registerEvents(selection, plugin);
+
+        // Administración (paso 4.4): /cc citizen.
+        services.get(CommandRegistry.class).register(new CitizenCommand(citizenship, cities, gui,
+                plugin.getServer(), services.get(AuditLog.class), messages));
 
         // Jugadores ya conectados (por ejemplo, tras recargar el plugin): no pasarán por PlayerJoinEvent.
         for (Player player : plugin.getServer().getOnlinePlayers()) {

@@ -46,7 +46,7 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
   - Una prueba comprueba que toda clave que usa el código existe en el `messages.yml` del plugin.
 - Administración (`core/admin`):
   - Dos niveles de acceso en Alpha, declarados en `plugin.yml`: jugador, `citycore.<comando>` (permitido a todos por defecto), y administración, `citycore.admin.<comando>` (solo OP por defecto; `citycore.admin.*` los da todos).
-  - Comandos de administración de ciudadanía (asignar o quitar ciudad a un jugador): se definen en el paso 4.
+  - Comandos de administración de ciudadanía (asignar o quitar ciudad a un jugador): definidos en el paso 4.4, `/cc citizen` con `citycore.admin.citizen` (ver "SYS-02 Ciudadanía", "Administración").
   - `AuditLog`: cada operación administrativa se registra con fecha, autor (nombre y UUID, o `CONSOLA`), acción y detalles. Se muestra en la consola con el prefijo `[Auditoría]` y se guarda en la tabla `core_audit` por lotes, con el ciclo del `AsyncSaver`; sin entradas nuevas no se accede a la base de datos. La retención (borrar entradas antiguas) está pendiente: en Alpha no se borra nada.
 
 ## Módulos
@@ -148,6 +148,18 @@ Reglas de los cambios de estado:
 - **Mientras elige, el jugador es invulnerable** (se cancela todo daño), también durante el tick en que la GUI se reabre. Deja de serlo al elegir, al cerrarla sin reapertura, al morir o al desconectarse. (Decisión del equipo, paso 4.3: no figura en el análisis funcional.)
 - Quien tiene `citycore.admin.initialphase.bypass` no recibe la GUI automáticamente.
 - Al apagar el plugin se cierra la GUI a quien la tenga abierta (si no, nadie cancelaría los clics).
+
+### Administración (paso 4.4)
+
+- Un solo subcomando con el permiso `citycore.admin.citizen` (solo OP por defecto, incluido en `citycore.admin.*`):
+  - `/cc citizen <jugador>`: muestra su ciudad, o si no tiene (ya tuvo una) o está en fase inicial.
+  - `/cc citizen set <jugador> <ciudad>`: asigna la ciudad (por su clave de comando); si ya tenía otra, la reasigna.
+  - `/cc citizen remove <jugador>`: le quita la ciudad.
+- Asignar usa la misma regla que la GUI: la ciudad debe aceptar ciudadanos (`canAcceptCitizens`: capacidad, estado y eliminación). La capacidad nunca se supera, ni por un administrador (R10). Tampoco se puede asignar a una ciudad En guerra, Inactiva, Bloqueada o en eliminación (decisión del paso 4.4: si no, sería una forma de meter defensores durante un asedio).
+- Reasignar (`CitizenshipServiceImpl.reassign`): primero se comprueba que la ciudad nueva lo acepta y solo entonces se quita la anterior; si la nueva lo rechaza no cambia nada y el jugador no se queda sin ciudad. Se lanzan `CitizenRemoved` y `CitizenJoined`. Asignar la ciudad que ya tiene no hace nada. Asignar a un jugador en fase inicial la termina (y se le cierra la GUI si la tenía abierta).
+- Quitar: el jugador conserva sus datos, se queda donde está y queda sin ciudad; no vuelve a la fase inicial.
+- Funciona con jugadores desconectados (la ciudadanía está en memoria; se buscan por nombre sin consultar a internet, como `/cc jp`, y deben haber entrado alguna vez). Si está conectado se le avisa y, al asignarle ciudad, se le teletransporta al spawn. Un desconectado no se teletransporta al volver (decisión del paso 4.4: haría falta guardar un teletransporte pendiente).
+- Auditoría: `citizen.set` (jugador, ciudad, anterior) y `citizen.remove` (jugador, ciudad).
 
 ### Datos y servicio (paso 4.1)
 

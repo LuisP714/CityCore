@@ -69,6 +69,7 @@ help:
     expand: "Amplía el territorio de tu ciudad hacia donde miras"
     border: "Muestra con partículas el borde de una ciudad"
     jp: "Muestra tu saldo de JP"
+    citizen: "Consulta, asigna o quita la ciudad de un jugador"
 
 # /cc reload: <file> (config.yml o messages.yml), <error>
 reload:
@@ -283,3 +284,29 @@ selection:
   teleport-failed: "<prefix><dark_purple>No se pudo llevarte al spawn de <light_purple><city></light_purple>: avisa a un administrador."
   # Al cerrar la GUI cuando ninguna ciudad tiene plaza.
   waiting: "<prefix><light_purple>Ninguna ciudad acepta ciudadanos ahora. <dark_gray>La selección se abrirá sola cuando haya una plaza."
+
+# /cc citizen (administración de la ciudadanía).
+citizen:
+  # <player>
+  unknown-player: "<prefix><dark_purple>No se conoce al jugador '<light_purple><player></light_purple>' (debe haber entrado alguna vez al servidor)."
+  # <key>
+  unknown-city: "<prefix><dark_purple>No existe ninguna ciudad con la clave '<light_purple><key></light_purple>'. <dark_gray>Usa /cc list."
+  # Consulta: <player>, <city>
+  info: "<prefix><aqua><player></aqua><light_purple> es ciudadano de <aqua><city></aqua>."
+  # <player>
+  info-no-city: "<prefix><aqua><player></aqua><light_purple> no tiene ciudad <dark_gray>(ya tuvo una; solo un administrador puede asignarle otra)."
+  info-initial: "<prefix><aqua><player></aqua><light_purple> está en la fase inicial <dark_gray>(nunca ha tenido ciudad)."
+  # Para el administrador: <player>, <city>
+  set: "<prefix><aqua><player></aqua><light_purple> ahora es ciudadano de <aqua><city></aqua>."
+  already: "<prefix><aqua><player></aqua><light_purple> ya es ciudadano de <aqua><city></aqua>."
+  removed: "<prefix><aqua><player></aqua><light_purple> ya no es ciudadano de <aqua><city></aqua>."
+  # <player>
+  offline: "<prefix><dark_gray><player> está desconectado: no se le teletransporta."
+  no-city: "<prefix><dark_purple><light_purple><player></light_purple> no tiene ciudad."
+  # <city>, <capacity>
+  full: "<prefix><dark_purple><light_purple><city></light_purple> está llena (<capacity> ciudadanos). La capacidad no se puede superar."
+  # <city>
+  not-accepting: "<prefix><dark_purple><light_purple><city></light_purple> no acepta ciudadanos ahora (en guerra, inactiva, bloqueada o en eliminación)."
+  # Para el jugador, si está conectado: <city>
+  assigned: "<prefix><light_purple>Un administrador te asignó a <aqua><city></aqua>."
+  removed-you: "<prefix><light_purple>Un administrador te quitó de <aqua><city></aqua>. Ahora no tienes ciudad."

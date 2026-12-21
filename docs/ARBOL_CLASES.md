@@ -82,6 +82,7 @@ com.mineglicht.citycore
 │       ├── CitySelectionGui              cofre con las ciudades; clic = entrar y teletransporte; invulnerable mientras elige
 │       ├── CitySelectionListener         cuándo se abre/reabre la GUI (al conectarse, al desbloquear, al cerrarla, al haber plaza)
 │       ├── JoinRequirementValidator      puede elegir = nunca tuvo ciudad + selección desbloqueada (JP mínimos, no se gastan)
+│       ├── commands/CitizenCommand       /cc citizen [jugador | set <jugador> <ciudad> | remove <jugador>]
 │       ├── InitialPhaseManager           quién está en fase inicial; quita residence.create a quien no tiene ciudad
 │       ├── InitialPhaseListener          Nether/End, profundidad, permiso de regiones al conectarse y al cambiar de ciudad
 │       └── NaturalTerrainHeight          altura natural apuntada una vez por chunk (PDC), no WORLD_SURFACE_WG

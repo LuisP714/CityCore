@@ -195,12 +195,21 @@ public class CitySelectionListener implements Listener {
         later(this::updateAll);
     }
 
-    /** A quien tiene la GUI abierta se le actualiza; a quien esperaba sin ella, se le abre si ya hay plaza. */
+    /**
+     * A quien tiene la GUI abierta se le actualiza (o se le cierra si ya no puede elegir:
+     * por ejemplo, un administrador le asignó ciudad); a quien esperaba sin ella, se le
+     * abre si ya hay plaza.
+     */
     private void updateAll() {
         boolean available = gui.anyAvailable();
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             if (gui.isOpen(player)) {
-                gui.refresh(player);
+                if (shouldOffer(player)) {
+                    gui.refresh(player);
+                } else {
+                    gui.stopSelecting(player.getUniqueId());
+                    player.closeInventory();
+                }
             } else if (available && shouldOffer(player)) {
                 gui.open(player);
             }

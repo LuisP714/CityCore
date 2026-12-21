@@ -11,7 +11,7 @@ Reemplaza al flujo anterior "SYS-01 a SYS-04" (16-12-2026). Lucho (LuisP714) ade
 | 2.2 Residence | `ResidenceAdapter`, `PendingResidenceAdapter`, `ResidenceAdapterImpl` (Residence 5.1.4.1) | Lucho | Hecho |
 | 2.3–2.5 Ciudades | Modelo, `CityStateMachine`, `CityService`, territorio rectangular, `TerritoryService.getCityAt`, expansión con reversión, borde con partículas, `messages.yml` | Lucho | Hecho y probado en el servidor |
 | 3 JP | Saldo, requisitos y costes, obtención, antiexploit | Lucho | Hecho |
-| **4 Ciudadanía** | SYS-02 | **Mardaks** | En curso (4.1 a 4.3 hechos, rama `feature/citizenship`) |
+| **4 Ciudadanía** | SYS-02 | **Mardaks** | En curso (4.1 a 4.4 hechos, rama `feature/citizenship`) |
 | **5 Seguridad** | SYS-04 | **Mardaks** | Pendiente (después del paso 4) |
 
 Nombres reales frente al flujo anterior: `CitizenshipLookup` → `CitizenLookup`; `CityDataOwner` → `CityDataParticipant`; `NoopResidenceAdapter` → `PendingResidenceAdapter`; el territorio está en `TerritoryService`, aparte de `CityService`.
@@ -48,7 +48,7 @@ Consume: `CityService` (`canAcceptCitizens`, `getCities`, spawn), `JpService` (r
 - [x] **4.1 Módulo, datos y `CitizenLookup`.** *(Hecho: tabla `citizenship_members`; además `CitizenshipServiceImpl` y `JoinResult`.)* `CitizenshipModule` (depende de core, cities, jp), `CitizenshipRepository` + tabla `citizenship_*` con migración propia, datos en memoria y guardado con `AsyncSaver`. Implementar `CitizenLookup` (`getCityOf`, `countCitizens`) y registrarla en el `ServiceRegistry`: desde ese momento SYS-01 ya ve ciudadanos. `CitizenshipService` en `api/` y eventos `CitizenJoined`, `CitizenRemoved`.
 - [x] **4.2 Fase inicial.** *(Hecho. `WORLD_SURFACE_WG` no da el terreno natural en chunks ya generados: la altura se apunta una vez por chunk en su PDC. Crear regiones se bloquea quitando `residence.create`, sin tocar `ResidenceAdapter`. Ver la especificación.)* `InitialPhaseManager`: quién está en fase inicial (nunca tuvo ciudad) y quién no; un jugador sin ciudad que ya tuvo una no vuelve a ella. `InitialPhaseListener`: sin Nether ni End, sin reclamar territorio, sin minar más de 30 bloques bajo el terreno natural (el 30 va en config). `NaturalTerrainHeight` con `HeightMap.WORLD_SURFACE_WG`, verificando que exista en Paper 26.3; solo se consulta al romper un bloque en fase inicial.
 - [x] **4.3 Ingreso por GUI.** *(Hecho. JP mínimos sin gastar y desbloqueo permanente; la GUI se reabre sola al cerrarla salvo si no hay plazas; invulnerable mientras elige. Ver la especificación, "Ingreso por GUI".)* `JoinRequirementValidator` (requisito de JP con `JpService.meets` y plaza con `canAcceptCitizens`). `CitySelectionGui` con las ciudades disponibles; se reabre al reconectar mientras el jugador cumpla el requisito y no tenga ciudad. Al entrar: registrar ciudadanía, terminar la fase inicial, teletransportar al spawn de la ciudad y lanzar `CitizenJoined`. Sin plaza, sigue esperando.
-- [ ] **4.4 Administración.** Comandos de asignar y quitar ciudad a un jugador (proponer la sintaxis antes; la especificación dice que se definen en el paso 4), con permisos y `AuditLog`. Quitar: el jugador conserva sus datos, se queda donde está y queda sin ciudad. Reasignar: comprueba capacidad y teletransporta al nuevo spawn.
+- [x] **4.4 Administración.** *(Hecho: `/cc citizen <jugador> | set <jugador> <ciudad> | remove <jugador>` con `citycore.admin.citizen`. Asignar respeta capacidad y estado; un desconectado no se teletransporta al volver.)* Comandos de asignar y quitar ciudad a un jugador (proponer la sintaxis antes; la especificación dice que se definen en el paso 4), con permisos y `AuditLog`. Quitar: el jugador conserva sus datos, se queda donde está y queda sin ciudad. Reasignar: comprueba capacidad y teletransporta al nuevo spawn.
 - [ ] **4.5 Residence y eliminación.** Añadir a los ciudadanos como miembros de la región de su ciudad, ampliando `ResidenceAdapter` (PR pequeño aparte, avisando a Lucho). `CityDataParticipant` de ciudadanía: al eliminar una ciudad, retirar la ciudadanía de todos sus integrantes y verificarlo.
 - [ ] **4.6 Limpieza y pruebas.** Quitar o restringir el permiso provisional `citycore.admin.expand` si ya no hace falta (consultarlo con Lucho). Tests unitarios en `src/test/java`; actualizar la sección "Estado" de `CLAUDE.md` y las decisiones en la especificación.
 
@@ -58,7 +58,7 @@ Consume: `CityService` (`canAcceptCitizens`, `getCities`, spawn), `JpService` (r
 
 Pendientes en el análisis funcional; preguntarlas o dejarlas en config como `# PROVISIONAL`:
 
-1. Sintaxis y permisos de los comandos de administración de ciudadanía.
+1. Sintaxis y permisos de los comandos de administración de ciudadanía. *(Resuelto en el paso 4.4: `/cc citizen`, permiso `citycore.admin.citizen`.)*
 2. Cantidad de JP requerida para ingresar. *(Provisional: `citizenship.join-requirement: 50`. Decidido: no se gastan y quedan desbloqueados al llegar una vez.)*
 3. Qué puede hacer en territorio ajeno un jugador sin ciudad que ya tuvo una (protección y dimensiones).
 4. Jugadores sancionados, inactivos y casos de reingreso: fuera de Alpha.

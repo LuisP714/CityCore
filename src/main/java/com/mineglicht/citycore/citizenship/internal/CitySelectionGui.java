@@ -148,14 +148,19 @@ public class CitySelectionGui {
         }
     }
 
-    private void teleportToSpawn(Player player, UUID cityId, String name) {
+    /**
+     * Lleva al jugador al spawn de la ciudad. Si el mundo del spawn no existe, se lo dice
+     * al jugador y devuelve false. También lo usa CitizenCommand al asignar ciudad.
+     */
+    public boolean teleportToSpawn(Player player, UUID cityId, String name) {
         CityLocation spawn = cities.getCity(cityId).map(City::spawn).orElse(null);
         World world = spawn == null ? null : server.getWorld(spawn.world());
         if (world == null) {
             messages.send(player, "selection.teleport-failed", "city", name);
-            return;
+            return false;
         }
         player.teleportAsync(new Location(world, spawn.x(), spawn.y(), spawn.z(), spawn.yaw(), spawn.pitch()));
+        return true;
     }
 
     private void fill(Holder holder, List<City> list) {

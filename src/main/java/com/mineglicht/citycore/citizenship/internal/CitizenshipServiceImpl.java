@@ -110,17 +110,52 @@ public class CitizenshipServiceImpl implements CitizenshipService, AsyncSaver.Sa
         if (cityOf.containsKey(playerId)) {
             return JoinResult.ALREADY_CITIZEN;
         }
-        if (!cities.canAcceptCitizens(cityId)) {
-            // canAcceptCitizens junta varias causas; se separa "llena" para poder dar un mensaje claro.
-            return cities.countCitizens(cityId) >= cities.getCapacity()
-                    ? JoinResult.CITY_FULL
-                    : JoinResult.CITY_NOT_ACCEPTING;
+        JoinResult refused = refusal(cityId);
+        if (refused != null) {
+            return refused;
         }
         link(playerId, cityId);
         hadCity.add(playerId);
         dirty.add(playerId);
         events.accept(new CitizenJoined(playerId, cityId, reason));
         return JoinResult.OK;
+    }
+
+    /**
+     * Asigna la ciudad aunque el jugador ya tenga otra (comandos de administración, paso 4.4).
+     * Primero se comprueba que la ciudad nueva lo acepta (capacidad, estado, eliminación) y
+     * solo entonces se le quita la anterior: si la nueva lo rechaza, no cambia nada y el
+     * jugador no se queda sin ciudad. Lanza CitizenRemoved (si tenía) y CitizenJoined.
+     * Si ya es de esa ciudad devuelve ALREADY_CITIZEN.
+     */
+    public JoinResult reassign(UUID playerId, UUID cityId, String reason) {
+        UUID current = cityOf.get(playerId);
+        if (current == null) {
+            return join(playerId, cityId, reason);
+        }
+        if (cities.getCity(cityId).isEmpty()) {
+            return JoinResult.CITY_NOT_FOUND;
+        }
+        if (current.equals(cityId)) {
+            return JoinResult.ALREADY_CITIZEN;
+        }
+        JoinResult refused = refusal(cityId);
+        if (refused != null) {
+            return refused;
+        }
+        remove(playerId, reason);
+        return join(playerId, cityId, reason); // OK: la ciudad nueva no cambió al quitar la anterior
+    }
+
+    /** Por qué la ciudad no acepta ciudadanos ahora, o null si acepta. */
+    private JoinResult refusal(UUID cityId) {
+        if (cities.canAcceptCitizens(cityId)) {
+            return null;
+        }
+        // canAcceptCitizens junta varias causas; se separa "llena" para poder dar un mensaje claro.
+        return cities.countCitizens(cityId) >= cities.getCapacity()
+                ? JoinResult.CITY_FULL
+                : JoinResult.CITY_NOT_ACCEPTING;
     }
 
     /**
