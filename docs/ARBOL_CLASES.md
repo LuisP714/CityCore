@@ -58,7 +58,8 @@ com.mineglicht.citycore
 │                                         (una a la vez por ciudad: todo ocurre seguido en el hilo principal, sin cola)
 │
 ├── integration/residence/
-│   ├── ResidenceAdapter                  interfaz propia (+ RegionBounds: rectángulo de la región)
+│   ├── ResidenceAdapter                  interfaz propia (+ RegionBounds: rectángulo de la región);
+│   │                                     addMember/removeMember para los ciudadanos (residence.member-flags)
 │   ├── ResidenceModule                   registra el adaptador
 │   ├── PendingResidenceAdapter           si Residence no está instalado: solo en memoria y consola
 │   ├── ResidenceAdapterImpl              Residence 5.1.4.1 real (región citycore-<id>, flags de protección)
