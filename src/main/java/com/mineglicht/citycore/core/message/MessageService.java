@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -90,6 +91,16 @@ public class MessageService {
     public void send(CommandSender to, String key, Object... placeholders) {
         if (!text(key).isEmpty()) {
             to.sendMessage(get(key, placeholders));
+        }
+    }
+
+    /**
+     * Envía el mensaje a la barra de acción (el texto sobre la barra de inventario):
+     * para avisos frecuentes que no deben llenar el chat. Vacío = no se envía.
+     */
+    public void actionBar(Player to, String key, Object... placeholders) {
+        if (!text(key).isEmpty()) {
+            to.sendActionBar(get(key, placeholders));
         }
     }
 

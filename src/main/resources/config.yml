@@ -45,9 +45,150 @@ expansion:
   # Precio por cada bloque de superficie nueva.
   price-per-block: 8           # PROVISIONAL
 
-# Probabilidades, cantidades, requisitos y costes de JP.
-# Pendiente: la estructura se define en el paso 3 (jp).
-jp: {}
+# JP (Job Points): requisitos, costes y obtención.
+jp:
+  # Segundos entre avisos de "no tienes JP" a un mismo jugador (para no llenar el chat).
+  notice-cooldown: 3           # PROVISIONAL
+  # Minería: cada grupo tiene sus bloques, el saldo mínimo para extraerlos (require)
+  # y los JP que se descuentan por cada bloque extraído (cost).
+  # Un bloque que no aparece aquí es libre (por ejemplo, el carbón).
+  # Los bloques de estos grupos no se rompen con explosiones (TNT, creepers...).
+  # Todos los valores son PROVISIONALES: se balancean en las pruebas Alpha.
+  mining:
+    cobre:
+      blocks: [COPPER_ORE, DEEPSLATE_COPPER_ORE]
+      require: 5
+      cost: 1
+    hierro:
+      blocks: [IRON_ORE, DEEPSLATE_IRON_ORE]
+      require: 10
+      cost: 1
+    redstone:
+      blocks: [REDSTONE_ORE, DEEPSLATE_REDSTONE_ORE]
+      require: 20
+      cost: 1
+    oro:
+      blocks: [GOLD_ORE, DEEPSLATE_GOLD_ORE, NETHER_GOLD_ORE]
+      require: 20
+      cost: 2
+    lapislazuli:
+      blocks: [LAPIS_ORE, DEEPSLATE_LAPIS_ORE]
+      require: 25
+      cost: 2
+    cuarzo:
+      blocks: [NETHER_QUARTZ_ORE]
+      require: 30
+      cost: 2
+    diamante:
+      blocks: [DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE]
+      require: 50
+      cost: 5
+    esmeralda:
+      blocks: [EMERALD_ORE, DEEPSLATE_EMERALD_ORE]
+      require: 60
+      cost: 5
+    escombros-ancestrales:
+      blocks: [ANCIENT_DEBRIS]
+      require: 80
+      cost: 10
+  # Objetos: cada grupo tiene sus herramientas, armas y armaduras, el saldo mínimo
+  # para fabricarlas, equiparlas y usarlas (require) y los JP que se descuentan por
+  # cada una fabricada, también en la mesa de herrería (craft-cost).
+  # Lo que no aparece aquí es libre (por ejemplo, madera, piedra, cuero o el arco).
+  # Usar = romper bloques con la herramienta, golpear con el arma y disparar.
+  # Todos los valores son PROVISIONALES: se balancean en las pruebas Alpha.
+  items:
+    cobre:
+      items: [COPPER_SWORD, COPPER_PICKAXE, COPPER_AXE, COPPER_SHOVEL, COPPER_HOE, COPPER_SPEAR,
+              COPPER_HELMET, COPPER_CHESTPLATE, COPPER_LEGGINGS, COPPER_BOOTS]
+      require: 5
+      craft-cost: 1
+    hierro:
+      # La cota de mallas no se fabrica, pero se pide el mismo saldo para equiparla.
+      items: [IRON_SWORD, IRON_PICKAXE, IRON_AXE, IRON_SHOVEL, IRON_HOE, IRON_SPEAR,
+              IRON_HELMET, IRON_CHESTPLATE, IRON_LEGGINGS, IRON_BOOTS,
+              CHAINMAIL_HELMET, CHAINMAIL_CHESTPLATE, CHAINMAIL_LEGGINGS, CHAINMAIL_BOOTS]
+      require: 10
+      craft-cost: 2
+    ballesta:
+      items: [CROSSBOW]
+      require: 15
+      craft-cost: 2
+    oro:
+      items: [GOLDEN_SWORD, GOLDEN_PICKAXE, GOLDEN_AXE, GOLDEN_SHOVEL, GOLDEN_HOE, GOLDEN_SPEAR,
+              GOLDEN_HELMET, GOLDEN_CHESTPLATE, GOLDEN_LEGGINGS, GOLDEN_BOOTS]
+      require: 20
+      craft-cost: 3
+    tridente:
+      # No se fabrica: solo se pide saldo para usarlo.
+      items: [TRIDENT]
+      require: 40
+      craft-cost: 0
+    diamante:
+      items: [DIAMOND_SWORD, DIAMOND_PICKAXE, DIAMOND_AXE, DIAMOND_SHOVEL, DIAMOND_HOE, DIAMOND_SPEAR,
+              DIAMOND_HELMET, DIAMOND_CHESTPLATE, DIAMOND_LEGGINGS, DIAMOND_BOOTS]
+      require: 50
+      craft-cost: 8
+    mazo:
+      items: [MACE]
+      require: 60
+      craft-cost: 5
+    netherita:
+      items: [NETHERITE_SWORD, NETHERITE_PICKAXE, NETHERITE_AXE, NETHERITE_SHOVEL, NETHERITE_HOE, NETHERITE_SPEAR,
+              NETHERITE_HELMET, NETHERITE_CHESTPLATE, NETHERITE_LEGGINGS, NETHERITE_BOOTS]
+      require: 80
+      craft-cost: 15
+  # Obtención: cada vez que un jugador hace una de estas actividades se tira un dado.
+  #   chance  = probabilidad de ganar (0.10 = 10 %), multiplicada por el tramo de su saldo
+  #   amount  = JP que gana
+  #   cooldown = segundos que esa actividad no da JP después de ganar (antiexploit)
+  # En creativo no se gana JP. Todos los valores son PROVISIONALES.
+  earning:
+    # Multiplicador de la probabilidad según el saldo: se usa el último tramo cuyo
+    # "from" no supera el saldo. Con poco saldo se sube más rápido; no hay tope de JP.
+    # Debe haber un tramo con from: 0.
+    balance-tiers:
+      - { from: 0, multiplier: 1.0 }
+      - { from: 100, multiplier: 0.5 }
+    # Romper minerales. Los que coloca un jugador no dan JP (se apuntan en el chunk).
+    mining:
+      cooldown: 0
+      groups:
+        comunes:
+          blocks: [COAL_ORE, DEEPSLATE_COAL_ORE, COPPER_ORE, DEEPSLATE_COPPER_ORE, IRON_ORE, DEEPSLATE_IRON_ORE]
+          chance: 0.10
+          amount: 1
+        valiosos:
+          blocks: [GOLD_ORE, DEEPSLATE_GOLD_ORE, NETHER_GOLD_ORE, REDSTONE_ORE, DEEPSLATE_REDSTONE_ORE,
+                   LAPIS_ORE, DEEPSLATE_LAPIS_ORE, NETHER_QUARTZ_ORE]
+          chance: 0.15
+          amount: 1
+        raros:
+          blocks: [DIAMOND_ORE, DEEPSLATE_DIAMOND_ORE, EMERALD_ORE, DEEPSLATE_EMERALD_ORE, ANCIENT_DEBRIS]
+          chance: 0.50
+          amount: 2
+    # Cosechar cultivos maduros (los que no están maduros no cuentan).
+    harvest:
+      crops: [WHEAT, CARROTS, POTATOES, BEETROOTS, NETHER_WART, COCOA]
+      chance: 0.03
+      amount: 1
+      cooldown: 1
+    # Matar mobs hostiles. No cuentan los que aparecieron por estos orígenes
+    # (nombres de CreatureSpawnEvent.SpawnReason): spawner, huevo y comandos.
+    mob-kill:
+      chance: 0.20
+      amount: 1
+      cooldown: 3
+      excluded-spawn-reasons: [SPAWNER, SPAWNER_EGG, COMMAND]
+    # Distancia caminando, corriendo o agachado (no cuentan botes, carritos,
+    # caballos, élitros, nadar ni teletransportes). Cada "every" bloques se tira el dado.
+    # max-per-second: tope de bloques que cuentan por segundo (contra velocidades imposibles).
+    distance:
+      every: 250
+      max-per-second: 20
+      chance: 1.0
+      amount: 1
+      cooldown: 0
 
 siege:
   # Duración del temporizador de ataque, en segundos.

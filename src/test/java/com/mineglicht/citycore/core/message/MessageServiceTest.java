@@ -124,7 +124,7 @@ class MessageServiceTest {
 
     /**
      * Toda clave que el código usa existe en el messages.yml del plugin. Busca en
-     * src/main/java las claves escritas como texto en send(...), get(...) y
+     * src/main/java las claves escritas como texto en send(...), actionBar(...), get(...) y
      * new CityException(...), y añade las que se forman a partir de un enum.
      */
     @Test
@@ -133,7 +133,7 @@ class MessageServiceTest {
                 () -> MessageServiceTest.class.getResourceAsStream("/messages.yml"), LOGGER);
         messages.load();
 
-        Pattern literalKey = Pattern.compile("(?:send\\([a-z]+, |get\\(|CityException\\(|\\? |: )\"([a-z-]+(?:\\.[a-z-]+)+)\"");
+        Pattern literalKey = Pattern.compile("(?:(?:send|actionBar)\\([a-z]+, |get\\(|CityException\\(|\\? |: )\"([a-z-]+(?:\\.[a-z-]+)+)\"");
         TreeSet<String> keys = new TreeSet<>();
         try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
             for (Path file : files.filter(p -> p.toString().endsWith(".java")).toList()) {

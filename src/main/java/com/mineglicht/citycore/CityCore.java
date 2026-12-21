@@ -20,6 +20,7 @@ import com.mineglicht.citycore.core.storage.MigrationRunner;
 import com.mineglicht.citycore.core.timer.PersistentTimerService;
 import com.mineglicht.citycore.economy.internal.EconomyModule;
 import com.mineglicht.citycore.integration.residence.ResidenceModule;
+import com.mineglicht.citycore.jp.internal.JpModule;
 import com.mineglicht.citycore.progression.internal.ProgressionModule;
 
 public final class CityCore extends JavaPlugin {
@@ -96,6 +97,9 @@ public final class CityCore extends JavaPlugin {
             // cómo ejecutar en el hilo principal y cómo lanzar eventos.
             moduleManager.registerModule(new CitiesModule(services, getLogger(), this,
                     task -> getServer().getScheduler().runTask(this, task),
+                    getServer().getPluginManager()::callEvent));
+            // JP (SYS-03). Solo depende de core.
+            moduleManager.registerModule(new JpModule(services, getLogger(), this,
                     getServer().getPluginManager()::callEvent));
             //         >>>>><<<<
 

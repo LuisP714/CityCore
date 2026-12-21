@@ -68,6 +68,7 @@ help:
     setspecialization: "Pone o quita la especialización de una ciudad"
     expand: "Amplía el territorio de tu ciudad hacia donde miras"
     border: "Muestra con partículas el borde de una ciudad"
+    jp: "Muestra tu saldo de JP"
 
 # /cc reload: <file> (config.yml o messages.yml), <error>
 reload:
@@ -206,3 +207,48 @@ border:
   other-world: "<prefix><dark_purple><light_purple><city></light_purple> está en otro mundo (<light_purple><world></light_purple>)."
   # <city>, <territory>
   showing: "<prefix><light_purple>Borde de <aqua><city></aqua>: <aqua><territory>"
+# JP (Job Points)
+jp:
+  # <amount>
+  balance: "<prefix><light_purple>Tienes <aqua><amount> JP</aqua>."
+  # <player>, <amount>
+  balance-other: "<prefix><aqua><player></aqua><light_purple> tiene <aqua><amount> JP</aqua>."
+  # <player>
+  unknown-player: "<prefix><dark_purple>No se conoce al jugador '<light_purple><player></light_purple>' (debe haber entrado alguna vez al servidor)."
+  # <min>
+  invalid-amount: "<prefix><dark_purple>La cantidad debe ser un número entero de <light_purple><min></light_purple> o más."
+  # <player>, <amount>, <balance>
+  given: "<prefix><light_purple>Se dieron <aqua><amount> JP</aqua> a <aqua><player></aqua>. <dark_gray>Saldo: </dark_gray><aqua><balance> JP"
+  taken: "<prefix><light_purple>Se quitaron <aqua><amount> JP</aqua> a <aqua><player></aqua>. <dark_gray>Saldo: </dark_gray><aqua><balance> JP"
+  # <player>, <balance>
+  set: "<prefix><light_purple>Saldo de <aqua><player></aqua>: <aqua><balance> JP</aqua>."
+  # <player>
+  load-error: "<prefix><dark_purple>No se pudo leer el saldo de <light_purple><player></light_purple>. Inténtalo más tarde."
+  # Pantalla de desconexión si no se pudo cargar el saldo al entrar.
+  load-failed: "<light_purple>No se pudieron cargar tus datos de CITYCORE.<newline><dark_gray>Vuelve a intentarlo en unos segundos."
+  mining:
+    # Cuando no llega al requisito: <block>, <require>, <cost>, <balance>
+    requirement: "<prefix><dark_purple>Necesitas <light_purple><require> JP</light_purple> para extraer <light_purple><block></light_purple>. <dark_gray>(tienes <balance> JP)"
+    # Cuando llega al requisito pero no puede pagar: <block>, <require>, <cost>, <balance>
+    cost: "<prefix><dark_purple>Extraer <light_purple><block></light_purple> cuesta <light_purple><cost> JP</light_purple>. <dark_gray>(tienes <balance> JP)"
+    # En la barra de acción al cobrar una extracción: <block>, <cost>, <balance>
+    charged: "<dark_gray>-</dark_gray><light_purple><cost> JP</light_purple> <dark_gray>·</dark_gray> <aqua><block></aqua> <dark_gray>· saldo</dark_gray> <aqua><balance> JP"
+  craft:
+    # Cuando no llega al requisito: <item>, <require>, <balance>
+    requirement: "<prefix><dark_purple>Necesitas <light_purple><require> JP</light_purple> para fabricar <light_purple><item></light_purple>. <dark_gray>(tienes <balance> JP)"
+    # Cuando llega al requisito pero no puede pagar: <item>, <units>, <cost> (total), <balance>
+    cost: "<prefix><dark_purple>Fabricar <light_purple><units>× <item></light_purple> cuesta <light_purple><cost> JP</light_purple>. <dark_gray>(tienes <balance> JP)"
+    # En la barra de acción al cobrar: <item>, <units>, <cost> (total), <balance>
+    charged: "<dark_gray>-</dark_gray><light_purple><cost> JP</light_purple> <dark_gray>·</dark_gray> <aqua><units>× <item></aqua> <dark_gray>· saldo</dark_gray> <aqua><balance> JP"
+  equip:
+    # Al intentar ponerse una armadura sin el saldo mínimo: <item>, <require>, <balance>
+    requirement: "<prefix><dark_purple>Necesitas <light_purple><require> JP</light_purple> para equipar <light_purple><item></light_purple>. <dark_gray>(tienes <balance> JP)"
+  use:
+    # Al picar, golpear o disparar con un objeto sin el saldo mínimo: <item>, <require>, <balance>
+    requirement: "<prefix><dark_purple>Necesitas <light_purple><require> JP</light_purple> para usar <light_purple><item></light_purple>. <dark_gray>(tienes <balance> JP)"
+  # En la barra de acción al ganar JP, uno por actividad: <amount>, <balance>
+  earned:
+    mining: "<aqua>+<amount> JP</aqua> <dark_gray>· minería · saldo</dark_gray> <aqua><balance> JP"
+    harvest: "<aqua>+<amount> JP</aqua> <dark_gray>· cosecha · saldo</dark_gray> <aqua><balance> JP"
+    mob-kill: "<aqua>+<amount> JP</aqua> <dark_gray>· combate · saldo</dark_gray> <aqua><balance> JP"
+    distance: "<aqua>+<amount> JP</aqua> <dark_gray>· recorrido · saldo</dark_gray> <aqua><balance> JP"

@@ -21,6 +21,9 @@ permissions:
   citycore.border:
     description: Ver el borde de una ciudad con /cc border.
     default: true
+  citycore.jp:
+    description: Ver tu saldo de JP con /cc jp.
+    default: true
   citycore.admin.*:
     description: Todas las operaciones de administración de CityCore.
     default: op
@@ -32,6 +35,7 @@ permissions:
       citycore.admin.setspawn: true
       citycore.admin.setspecialization: true
       citycore.admin.expand: true
+      citycore.admin.jp: true
   citycore.admin.reload:
     description: Recargar config.yml con /cc reload.
     default: op
@@ -53,3 +57,11 @@ permissions:
   citycore.admin.expand:
     description: "PROVISIONAL: expandir la ciudad en la que estás sin ser ciudadano (hasta el paso 4)."
     default: op
+  citycore.admin.jp:
+    description: Ver, dar, quitar y fijar el saldo de JP de cualquier jugador con /cc jp.
+    default: op
+  # Nadie lo tiene por defecto (tampoco los OP): si no, al probar en supervivencia nunca se cobraría.
+  # El modo creativo ya ignora requisitos y costes.
+  citycore.admin.jp.bypass:
+    description: Ignorar los requisitos y costes de JP (minería, fabricación, equipamiento, uso).
+    default: false

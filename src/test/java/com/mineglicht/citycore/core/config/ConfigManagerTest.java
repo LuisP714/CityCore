@@ -11,12 +11,18 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.logging.Logger;
 
+import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import com.mineglicht.citycore.jp.internal.JpEarningEngine;
+import com.mineglicht.citycore.jp.internal.RequirementService;
 
 class ConfigManagerTest {
 
@@ -147,6 +153,16 @@ class ConfigManagerTest {
         manager.getInt("expansion.max-per-command");
         manager.getDouble("expansion.price-per-block");
         manager.getSection("jp");
+        manager.getInt("jp.notice-cooldown");
+        // Los nombres de jp.mining y jp.items existen en Minecraft (un error al balancear se ve al compilar).
+        new RequirementService(() -> manager.getSection("jp.mining"), () -> manager.getSection("jp.items"),
+                name -> Optional.ofNullable(Material.matchMaterial(name)).map(Enum::name),
+                name -> Optional.ofNullable(Material.matchMaterial(name)).map(Enum::name),
+                Logger.getLogger("ConfigManagerTest")).validate();
+        // jp.earning se lee sin errores y sus nombres existen en Minecraft.
+        new JpEarningEngine(null, () -> manager.getSection("jp.earning"),
+                name -> Optional.ofNullable(Material.matchMaterial(name)).map(Enum::name), Math::random,
+                System::nanoTime, Logger.getLogger("ConfigManagerTest")).validate();
         assertEquals(600, manager.getInt("siege.attack-timer"));
         manager.getInt("siege.vulnerability");
         manager.getInt("siege.cooldown-defenders-win");
