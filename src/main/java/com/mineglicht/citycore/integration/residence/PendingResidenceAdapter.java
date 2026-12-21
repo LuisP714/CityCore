@@ -1,7 +1,9 @@
 package com.mineglicht.citycore.integration.residence;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
 
@@ -17,6 +19,8 @@ public class PendingResidenceAdapter implements ResidenceAdapter {
 
     private final Logger logger;
     private final Map<UUID, RegionBounds> regions = new HashMap<>();
+    /** Ciudad → jugadores con permisos de miembro en su región. */
+    private final Map<UUID, Set<UUID>> members = new HashMap<>();
 
     public PendingResidenceAdapter(Logger logger) {
         this.logger = logger;
@@ -46,6 +50,7 @@ public class PendingResidenceAdapter implements ResidenceAdapter {
     public boolean deleteRegion(UUID cityId) {
         // Borrar algo que no existe cuenta como hecho: el resultado es el mismo (no hay región).
         regions.remove(cityId);
+        members.remove(cityId); // los miembros se van con la región, como en Residence
         log("Región de " + cityId + " borrada.");
         return true;
     }
@@ -62,6 +67,34 @@ public class PendingResidenceAdapter implements ResidenceAdapter {
     @Override
     public boolean hasRegion(UUID cityId) {
         return regions.containsKey(cityId);
+    }
+
+    @Override
+    public boolean addMember(UUID cityId, UUID playerId) {
+        if (!regions.containsKey(cityId)) {
+            logger.warning("[Residence (provisional)] La ciudad " + cityId + " no tiene región: no se añadió a "
+                    + playerId + ".");
+            return false;
+        }
+        members.computeIfAbsent(cityId, id -> new HashSet<>()).add(playerId);
+        log("Miembro " + playerId + " añadido a la región de " + cityId + ".");
+        return true;
+    }
+
+    @Override
+    public boolean removeMember(UUID cityId, UUID playerId) {
+        // Sin región (o sin ese miembro) cuenta como hecho: el resultado es el mismo.
+        Set<UUID> cityMembers = members.get(cityId);
+        if (cityMembers != null && cityMembers.remove(playerId)) {
+            log("Miembro " + playerId + " quitado de la región de " + cityId + ".");
+        }
+        return true;
+    }
+
+    /** true si el jugador es miembro de la región de la ciudad (para las pruebas). */
+    boolean isMember(UUID cityId, UUID playerId) {
+        Set<UUID> cityMembers = members.get(cityId);
+        return cityMembers != null && cityMembers.contains(playerId);
     }
 
     private void log(String message) {

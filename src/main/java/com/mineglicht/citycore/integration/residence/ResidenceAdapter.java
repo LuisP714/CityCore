@@ -27,4 +27,22 @@ public interface ResidenceAdapter {
 
     /** true si la ciudad tiene región (para verificar la eliminación). */
     boolean hasRegion(UUID cityId);
+
+    /**
+     * Da al jugador los permisos de miembro (residence.member-flags) en la región de la
+     * ciudad, para que pueda construir en ella. Lo usa SYS-02 al entrar en una ciudad.
+     * Por defecto no hace nada (devuelve false): las implementaciones lo sobrescriben.
+     */
+    default boolean addMember(UUID cityId, UUID playerId) {
+        return false;
+    }
+
+    /**
+     * Quita al jugador sus permisos en la región de la ciudad. Si la región ya no existe
+     * cuenta como hecho (devuelve true), igual que deleteRegion. Lo usa SYS-02 al salir.
+     * Por defecto no hace nada (devuelve false): las implementaciones lo sobrescriben.
+     */
+    default boolean removeMember(UUID cityId, UUID playerId) {
+        return false;
+    }
 }
