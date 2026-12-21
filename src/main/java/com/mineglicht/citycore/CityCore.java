@@ -5,6 +5,7 @@ import java.util.logging.Level;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import com.mineglicht.citycore.cities.internal.CitiesModule;
+import com.mineglicht.citycore.citizenship.internal.CitizenshipModule;
 import com.mineglicht.citycore.core.admin.AuditLog;
 import com.mineglicht.citycore.core.command.CcCommand;
 import com.mineglicht.citycore.core.command.CommandRegistry;
@@ -100,6 +101,10 @@ public final class CityCore extends JavaPlugin {
                     getServer().getPluginManager()::callEvent));
             // JP (SYS-03). Solo depende de core.
             moduleManager.registerModule(new JpModule(services, getLogger(), this,
+                    getServer().getPluginManager()::callEvent));
+            // Ciudadanía (SYS-02). Depende de cities y jp; registra CitizenLookup para SYS-01.
+            // Recibe el plugin para registrar sus listeners (fase inicial).
+            moduleManager.registerModule(new CitizenshipModule(services, getLogger(), this,
                     getServer().getPluginManager()::callEvent));
             //         >>>>><<<<
 

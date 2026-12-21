@@ -198,6 +198,16 @@ jp:
       amount: 1
       cooldown: 0
 
+citizenship:
+  # JP mínimos para poder elegir ciudad en la GUI. No se gastan: solo hay que tenerlos.
+  # Al llegar una vez, la selección queda desbloqueada aunque luego baje el saldo.
+  join-requirement: 50         # PROVISIONAL
+  # Fase inicial: jugadores que nunca han pertenecido a una ciudad.
+  initial-phase:
+    # Máximo de bloques bajo el terreno natural a los que pueden minar.
+    # Con 30 y la superficie en Y 64, se puede minar hasta Y 34.
+    max-depth: 30
+
 siege:
   # Duración del temporizador de ataque, en segundos.
   attack-timer: 600

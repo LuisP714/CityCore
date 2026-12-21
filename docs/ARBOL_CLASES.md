@@ -74,14 +74,21 @@ com.mineglicht.citycore
 │   └── internal/ProgressionModule, StubCityLevelService   todas en nivel 1
 │
 ├── citizenship/                          SYS-02
-│   ├── api/ CitizenshipService, events/ CitizenJoined, CitizenRemoved
+│   ├── api/ CitizenshipService (amplía CitizenLookup), events/ CitizenJoined, CitizenRemoved
 │   └── internal/
-│       ├── CitizenshipRepository
-│       ├── CitySelectionGui              persistente tras desconexión
-│       ├── JoinRequirementValidator
-│       ├── InitialPhaseManager
-│       ├── InitialPhaseListener          Nether/End, reclamar territorio, profundidad
-│       └── NaturalTerrainHeight          altura de generación del mundo
+│       ├── CitizenshipModule, CitizenshipServiceImpl   ciudadanía en memoria; se registra también como CitizenLookup
+│       ├── CitizenshipRepository         tablas citizenship_members (una fila por jugador que tuvo ciudad)
+│       │                                 y citizenship_unlocked (selección desbloqueada)
+│       ├── JoinResult                    resultado de entrar: OK, CITY_NOT_FOUND, ALREADY_CITIZEN, CITY_FULL, CITY_NOT_ACCEPTING
+│       ├── CitySelectionGui              cofre con las ciudades; clic = entrar y teletransporte; invulnerable mientras elige
+│       ├── CitySelectionListener         cuándo se abre/reabre la GUI (al conectarse, al desbloquear, al cerrarla, al haber plaza)
+│       ├── JoinRequirementValidator      puede elegir = nunca tuvo ciudad + selección desbloqueada (JP mínimos, no se gastan)
+│       ├── commands/CitizenCommand       /cc citizen [jugador | set <jugador> <ciudad> | remove <jugador>]
+│       ├── CitizenRegionSync             ciudadanos como miembros de la región de Residence (al entrar/salir y al arrancar)
+│       ├── CitizenshipDataParticipant    al eliminar una ciudad, sus ciudadanos quedan sin ciudad
+│       ├── InitialPhaseManager           quién está en fase inicial; quita residence.create a quien no tiene ciudad
+│       ├── InitialPhaseListener          Nether/End, profundidad, permiso de regiones al conectarse y al cambiar de ciudad
+│       └── NaturalTerrainHeight          altura natural apuntada una vez por chunk (PDC), no WORLD_SURFACE_WG
 │
 ├── jp/                                   SYS-03
 │   ├── api/ JpService, SpendResult, events/ JpChanged
