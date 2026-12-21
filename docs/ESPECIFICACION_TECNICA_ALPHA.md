@@ -46,7 +46,7 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
   - Una prueba comprueba que toda clave que usa el código existe en el `messages.yml` del plugin.
 - Administración (`core/admin`):
   - Dos niveles de acceso en Alpha, declarados en `plugin.yml`: jugador, `citycore.<comando>` (permitido a todos por defecto), y administración, `citycore.admin.<comando>` (solo OP por defecto; `citycore.admin.*` los da todos).
-  - Comandos de administración de ciudadanía (asignar o quitar ciudad a un jugador): se definen en el paso 4.
+  - Comandos de administración de ciudadanía (asignar o quitar ciudad a un jugador): definidos en el paso 4.4, `/cc citizen` con `citycore.admin.citizen` (ver "SYS-02 Ciudadanía", "Administración").
   - `AuditLog`: cada operación administrativa se registra con fecha, autor (nombre y UUID, o `CONSOLA`), acción y detalles. Se muestra en la consola con el prefijo `[Auditoría]` y se guarda en la tabla `core_audit` por lotes, con el ciclo del `AsyncSaver`; sin entradas nuevas no se accede a la base de datos. La retención (borrar entradas antiguas) está pendiente: en Alpha no se borra nada.
 
 ## Módulos
@@ -56,7 +56,7 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 | core | ModuleManager, ServiceRegistry, config, storage, comandos, temporizadores | — |
 | jp (SYS-03) | Saldo, obtención, requisitos y costes de JP | core |
 | cities (SYS-01) | Ciudades, estados, capacidad, territorio, expansión | core, economy, progression, residence |
-| citizenship (SYS-02) | Ciudadanía, GUI de selección, fase inicial | core, cities, jp |
+| citizenship (SYS-02) | Ciudadanía, GUI de selección, fase inicial | core, cities, jp, residence (miembros de la región, paso 4.5) |
 | security (SYS-04) | Gólems, asedios, vulnerabilidad, recuperación | core, cities, residence |
 | economy (SYS-05) | Fondo colectivo | stub en Alpha |
 | progression (SYS-06) | Nivel de ciudad | stub en Alpha |
@@ -108,10 +108,10 @@ Reglas de los cambios de estado:
 - `cities.capacity` es la capacidad de ciudadanos de todas las ciudades y se lee en cada uso (cambia con `/cc reload`). Bajarla por debajo de los ciudadanos actuales no expulsa a nadie, solo impide nuevos ingresos.
 - Ingreso de ciudadanos: una ciudad acepta ciudadanos nuevos si está Activa o En recuperación, no está en eliminación y tiene plaza libre (ciudadanos por debajo de `cities.capacity`). En guerra no se acepta (nadie entra a mitad de un asedio para defender), ni Inactiva ni Bloqueada.
 - SYS-01 no guarda la ciudadanía: la consulta a la interfaz `CitizenLookup` (en `cities/api`), que registra SYS-02 en el `ServiceRegistry`. Mientras no exista (antes del paso 4), ninguna ciudad tiene ciudadanos.
-- Comandos de SYS-01: jugador, `info`, `list`, `expand` (`citycore.expand`) y `border` (`citycore.border`); administración, `create`, `delete`, `setstate`, `setspawn` y `setspecialization`. Todas las operaciones de administración quedan en el registro de auditoría.
+- Comandos de SYS-01: jugador, `info`, `list`, `expand` (`citycore.expand`; con `citycore.admin.expand`, también la ciudad en la que está un admin) y `border` (`citycore.border`); administración, `create`, `delete`, `setstate`, `setspawn` y `setspecialization`. Todas las operaciones de administración quedan en el registro de auditoría.
 - Borde con partículas (ayuda visual, no es una regla de juego): al crear una ciudad y al expandir (si `territory.outline.show-on-change` es true), y con `/cc border [clave]` (sin clave, la ciudad en la que estás), se dibuja el perímetro del territorio durante `territory.outline.duration` segundos, una partícula cada `territory.outline.spacing` bloques; al expandir, el lado nuevo va en otro color. Para que sea barato: solo lo ve quien ejecuta el comando, la altura de cada punto se calcula una vez al empezar con el mapa de alturas, los chunks sin cargar se saltan (nunca se cargan para dibujar), cada jugador tiene un solo borde a la vez y la tarea se cancela si se desconecta o cambia de mundo.
 - Saber en qué ciudad está una posición recorre los territorios uno a uno: con pocas ciudades son unas pocas comparaciones, más barato que mantener un mapa de chunks.
-- **Provisional:** el permiso `citycore.admin.expand` permite a un administrador expandir la ciudad en la que está, para probar la expansión antes de que exista la ciudadanía (paso 4). No forma parte del diseño funcional.
+- Expansión por un administrador: con `citycore.admin.expand` se expande la ciudad en la que está sin ser ciudadano, para arreglar territorios sin ocupar una plaza ni quedar marcado como "ya tuvo ciudad". Las validaciones y el cobro son los mismos y se audita como `city.expand`. (Nació provisional en el paso 2.5; se dejó definitivo en el paso 4.6, a confirmar con Lucho.)
 
 ### Eliminación
 
@@ -126,8 +126,56 @@ Reglas de los cambios de estado:
 
 - Un jugador pertenece a una sola ciudad. El ingreso es por GUI de selección que se reabre al reconectar, y valida capacidad y requisitos de JP.
 - SYS-02 aplica las restricciones de la fase inicial: sin protección de Residence, sin reclamar territorio, sin Nether ni End, sin minar a más de 30 bloques bajo el terreno natural.
-- Terreno natural: altura de generación del mundo (`HeightMap.WORLD_SURFACE_WG`, verificar en la versión de Paper usada), nunca las construcciones. Solo se consulta cuando un jugador en fase inicial rompe un bloque.
+- Terreno natural: altura de generación del mundo, nunca las construcciones. **Verificado (paso 4.2): `HeightMap.WORLD_SURFACE_WG` no sirve.** Existe en Paper 26.3, pero Minecraft solo conserva los mapas "WG" mientras genera el chunk; en un chunk ya generado se recalculan con los bloques actuales (construcciones y pozos incluidos), y la API de Paper no da la altura generada. Con la superficie actual, cavar un pozo bajaría la superficie con el jugador y no habría límite. Solución aprobada:
+  - La superficie se apunta una vez por chunk y ya no cambia: 256 alturas (una por columna) en el `PersistentDataContainer` del chunk (`citycore:natural-height`), guardadas con el mundo.
+  - Chunk nuevo: se apunta al generarse (`ChunkLoadEvent` con `isNewChunk`, solo mundos normales), antes de que nadie construya. Es exacto.
+  - Chunk que ya existía: se apunta la primera vez que un jugador en fase inicial rompe un bloque en él. Si ya había construcciones o pozos, el valor queda desviado (aceptado en Alpha).
+  - Mapa de altura: `MOTION_BLOCKING_NO_LEAVES` (sin hojas; el agua cuenta como superficie, como en `WORLD_SURFACE_WG`).
+- Profundidad (paso 4.2): un jugador en fase inicial no puede romper un bloque si `altura natural − Y del bloque > citizenship.initial-phase.max-depth` (con 30 y superficie en Y 64 se mina hasta Y 34). Solo en mundos normales (en el Nether la superficie sería el techo de bedrock).
+- Nether y End (paso 4.2): a un jugador en fase inicial se le cancela cualquier viaje a esas dimensiones desde otro mundo, por portal o por teletransporte (así `/tpa` o `/tp` no se lo saltan). Los teletransportes dentro del mismo mundo (perlas de ender) no se tocan. Quien ya estaba allí (por ejemplo, antes de instalar el plugin) no se expulsa: solo no puede volver a entrar.
+- Crear regiones (paso 4.2): a todo jugador sin ciudad (en fase inicial o que la perdió) se le quita el permiso de Residence `residence.create` con un `PermissionAttachment` de Bukkit, y se le devuelve al entrar en una ciudad. No hace falta tocar `ResidenceAdapter` ni la API de Residence. Se recalcula al conectarse y con `CitizenJoined` / `CitizenRemoved`.
+- Los avisos de la fase inicial van a la barra de acción (`initial-phase.*` en `messages.yml`): un portal puede reintentar el viaje muchas veces seguidas.
+- `citycore.admin.initialphase.bypass` libra de las restricciones de la fase inicial y de no tener ciudad. Nadie lo tiene por defecto (tampoco los OP), como `citycore.admin.jp.bypass`, para poder probar con una cuenta OP. Se comprueba en cada acción; para el permiso de crear regiones, al conectarse o al cambiar de ciudad.
 - Jugador sin ciudad (Alpha): no vuelve a la fase inicial, no puede crear regiones y solo un administrador le asigna ciudad.
+
+### Ingreso por GUI (paso 4.3)
+
+- Puede elegir ciudad quien nunca ha tenido ciudad y tiene la selección desbloqueada. Quien perdió su ciudad no elige: solo un administrador se la asigna (paso 4.4).
+- Requisito de JP (`citizenship.join-requirement`): es un mínimo, se comprueba con `JpService.meets` y **no se gasta**. La primera vez que el saldo llega al requisito, la selección queda **desbloqueada para siempre** (tabla `citizenship_unlocked`, migración 2 del módulo): si luego gasta JP y baja del requisito, puede seguir eligiendo ("no tendrá que volver a reunir los JP"). Se comprueba al conectarse y con `JpChanged` cuando el saldo sube; al desbloquearse se avisa (`selection.unlocked`).
+- La GUI es un inventario de cofre con un objeto por ciudad (nombre, habitantes/capacidad, estado): verde si acepta ciudadanos (`canAcceptCitizens`) y rojo si no. Al hacer clic se llama a `join`: con `OK` se cierra, se avisa y se teletransporta al spawn de la ciudad; con `CITY_FULL` o `CITY_NOT_ACCEPTING` se avisa y se redibuja. Nadie puede sacar ni meter objetos en ella.
+- Cuándo se abre: al conectarse (así, si se desconecta antes de elegir, por salir, Alt+F4 o una caída, al volver se abre otra vez), al desbloquearse la selección estando conectado y al reaparecer tras morir.
+- **Si la cierra, se reabre sola** un tick después (Bukkit no deja abrir un inventario dentro del evento de cierre). Excepción, para que nadie quede atrapado (R11, "deberá esperar"): si ninguna ciudad acepta ciudadanos, se le deja cerrarla con un aviso (`selection.waiting`), y se le vuelve a abrir sola cuando puede haber plaza (`CitizenRemoved`, `CityStateChanged`, `CityCreated`). A quien la tiene abierta se le redibuja con cualquier cambio de ciudades o ciudadanos.
+- **Mientras elige, el jugador es invulnerable** (se cancela todo daño), también durante el tick en que la GUI se reabre. Deja de serlo al elegir, al cerrarla sin reapertura, al morir o al desconectarse. (Decisión del equipo, paso 4.3: no figura en el análisis funcional.)
+- Quien tiene `citycore.admin.initialphase.bypass` no recibe la GUI automáticamente.
+- Al apagar el plugin se cierra la GUI a quien la tenga abierta (si no, nadie cancelaría los clics).
+
+### Administración (paso 4.4)
+
+- Un solo subcomando con el permiso `citycore.admin.citizen` (solo OP por defecto, incluido en `citycore.admin.*`):
+  - `/cc citizen <jugador>`: muestra su ciudad, o si no tiene (ya tuvo una) o está en fase inicial.
+  - `/cc citizen set <jugador> <ciudad>`: asigna la ciudad (por su clave de comando); si ya tenía otra, la reasigna.
+  - `/cc citizen remove <jugador>`: le quita la ciudad.
+- Asignar usa la misma regla que la GUI: la ciudad debe aceptar ciudadanos (`canAcceptCitizens`: capacidad, estado y eliminación). La capacidad nunca se supera, ni por un administrador (R10). Tampoco se puede asignar a una ciudad En guerra, Inactiva, Bloqueada o en eliminación (decisión del paso 4.4: si no, sería una forma de meter defensores durante un asedio).
+- Reasignar (`CitizenshipServiceImpl.reassign`): primero se comprueba que la ciudad nueva lo acepta y solo entonces se quita la anterior; si la nueva lo rechaza no cambia nada y el jugador no se queda sin ciudad. Se lanzan `CitizenRemoved` y `CitizenJoined`. Asignar la ciudad que ya tiene no hace nada. Asignar a un jugador en fase inicial la termina (y se le cierra la GUI si la tenía abierta).
+- Quitar: el jugador conserva sus datos, se queda donde está y queda sin ciudad; no vuelve a la fase inicial.
+- Funciona con jugadores desconectados (la ciudadanía está en memoria; se buscan por nombre sin consultar a internet, como `/cc jp`, y deben haber entrado alguna vez). Si está conectado se le avisa y, al asignarle ciudad, se le teletransporta al spawn. Un desconectado no se teletransporta al volver (decisión del paso 4.4: haría falta guardar un teletransporte pendiente).
+- Auditoría: `citizen.set` (jugador, ciudad, anterior) y `citizen.remove` (jugador, ciudad).
+
+### Residence y eliminación (paso 4.5)
+
+- Cada ciudadano es miembro de la región de Residence de su ciudad (`ResidenceAdapter.addMember`, flags de `residence.member-flags`), así puede construir en ella. `CitizenRegionSync` lo mantiene: con `CitizenJoined` lo añade, con `CitizenRemoved` lo quita de la región de la ciudad que deja (también al reasignar y al eliminar la ciudad), y al arrancar añade a todos los ciudadanos actuales (cubre a los que entraron antes del paso 4.5 y las regiones que SYS-01 recrea al arrancar; dar un permiso que ya tiene no cambia nada). Si Residence falla solo se avisa en la consola: la ciudadanía no se deshace.
+- Por eso `citizenship` depende también del módulo `residence`.
+- Eliminación de una ciudad: el `CityDataParticipant` de SYS-02 (`CitizenshipDataParticipant`) quita la ciudad a todos sus ciudadanos con el motivo "ciudad eliminada" (cada uno lanza `CitizenRemoved`) y avisa a los conectados (`citizen.city-deleted`). Quedan sin ciudad, donde estén, sin volver a la fase inicial, y conservan sus datos personales. `verify` comprueba que la ciudad ya no tiene ciudadanos. Los datos están en memoria: se borran al momento y el `AsyncSaver` guarda las filas después.
+- El participante de Residence se registra antes, así que la región ya está borrada cuando se retiran los ciudadanos: `removeMember` sobre una región que no existe cuenta como hecho.
+
+### Datos y servicio (paso 4.1)
+
+- Tabla `citizenship_members` (`player_id` clave, `city_id`), con migración propia del módulo `citizenship`. Una fila por jugador que ha pertenecido alguna vez a una ciudad: con `city_id` es ciudadano de esa ciudad; con `city_id` NULL tuvo ciudad y ya no tiene. Sin fila, nunca tuvo ciudad (fase inicial). Las filas no se borran: quitar la ciudad pone `city_id` a NULL, así se sabe que no vuelve a la fase inicial.
+- `city_id` no es clave foránea a `cities` (es una tabla de otro módulo): al eliminar una ciudad, la ciudadanía la retira el `CityDataParticipant` de SYS-02 (paso 4.5).
+- Los datos se cargan enteros al arrancar (solo hay filas de quien tuvo ciudad) y viven en memoria, con un índice ciudad → ciudadanos para contar sin recorrer todo. Se guardan con el `AsyncSaver` (solo lo que cambió). Todo en el hilo principal.
+- `CitizenshipServiceImpl` se registra en el `ServiceRegistry` como `CitizenshipService` y como `CitizenLookup`: desde el paso 4.1, SYS-01 ve los ciudadanos (`countCitizens`, `getCityByPlayer`, `canAcceptCitizens`).
+- Entrar en una ciudad (solo dentro del módulo: GUI y comandos de administración) devuelve `JoinResult`, por este orden: `CITY_NOT_FOUND` (no existe), `ALREADY_CITIZEN` (ya tiene ciudad, esta u otra; para cambiar hay que quitarla antes), `CITY_FULL` o `CITY_NOT_ACCEPTING` (no pasa `canAcceptCitizens`: llena, o por estado o eliminación), `OK`. Si entra, se lanza `CitizenJoined`. Quitar la ciudad lanza `CitizenRemoved` y no hace nada si el jugador no tenía.
+- Al arrancar se avisa en la consola si hay ciudadanos de una ciudad que ya no existe; no se cambia nada automáticamente.
 
 ## SYS-03 JP
 
@@ -220,12 +268,13 @@ Reglas de los cambios de estado:
 - `EconomyService` (stub): `getBalance(cityId)`, `charge(cityId, amount, reason)` → `OK | INSUFFICIENT_FUNDS | ERROR`, `refund(cityId, amount)`. En Alpha todo cobro da `OK` y se anota en la consola; el saldo es 0. Los montos son enteros (`long`) de GLICHTCOINS.
 - `CityLevelService` (stub): `getLevel(cityId)`; evento `CityLevelChanged`. En Alpha todas las ciudades están en nivel 1 y el evento no se lanza.
 - `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
+- `CitizenshipService` (amplía `CitizenLookup`): `getCityOf(uuid)`, `countCitizens(cityId)`, `getCitizens(cityId)`, `hasHadCity(uuid)`; eventos `CitizenJoined` y `CitizenRemoved` (jugador, ciudad y motivo). Asignar y quitar ciudad no está en la API.
 - `SiegeService`: `isUnderSiege(cityId)`; eventos `SiegeStarted`, `SiegeEnded(result)`, `SiegeCancelled`.
-- `ResidenceAdapter`: `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)` y `hasRegion(cityId)` (para verificar la eliminación). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`) es propio de la integración, que solo depende de core.
+- `ResidenceAdapter`: `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)`, `hasRegion(cityId)` (para verificar la eliminación), `addMember(cityId, playerId)` y `removeMember(cityId, playerId)` (paso 4.5, métodos `default`). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`) es propio de la integración, que solo depende de core.
   - `ResidenceAdapterImpl` (paso 2.2b) es la única clase que importa la API de Residence. La región de cada ciudad se llama `citycore-<id de la ciudad>` (el id no cambia; el nombre de la ciudad sí podría), su dueño son las tierras del servidor de Residence, se crea en modo admin (sin límites de jugador ni cobro) y ocupa toda la altura del mundo. `setProtection` pone los flags de `residence.protection-flags` en `FALSE` (protegido) o `TRUE` (abierto a todos).
   - `plugin.yml` declara `softdepend: [Residence]`. Si Residence no está instalado se usa `PendingResidenceAdapter` (regiones solo en memoria y consola; los territorios no protegen nada) y se avisa al arrancar.
   - Al arrancar, a cada ciudad con territorio y sin región en Residence se le crea la región con su territorio (por ejemplo, las creadas con el adaptador provisional). El territorio es la fuente de verdad.
-  - **Pendiente (SYS-02):** con Residence real, solo los admins pueden construir dentro de una ciudad; SYS-02 deberá añadir a los ciudadanos como miembros de la región (ampliando `ResidenceAdapter`).
+  - **Miembros (paso 4.5, resuelve el pendiente de SYS-02):** con Residence real, solo los admins podían construir dentro de una ciudad. `addMember` da al jugador, en la región de la ciudad, los flags de `residence.member-flags` (`setPlayerFlag` a `TRUE`; Residence convierte el nombre del jugador a su UUID por dentro); `removeMember` le quita todos sus flags de jugador en la región (solo CityCore se los da). Si la región ya no existe, `removeMember` cuenta como hecho, como `deleteRegion`. Al borrar la región, sus miembros se van con ella. SYS-02 decide cuándo llamarlos (al entrar o salir de una ciudad).
 
 ## Configuración
 
@@ -243,6 +292,7 @@ Reglas de los cambios de estado:
 | `territory.outline.duration` | Segundos que se ve el borde | 10 (provisional) |
 | `territory.outline.spacing` | Bloques entre partículas del borde | 2 (provisional) |
 | `residence.protection-flags` | Flags de Residence que se abren al quitar la protección de una ciudad y se cierran al ponerla | build, destroy, use, container (provisional) |
+| `residence.member-flags` | Flags que recibe cada ciudadano en la región de su ciudad (se le quitan al salir) | build, destroy, use, container (provisional) |
 | `expansion.max-per-command` | Máximo de bloques por `/cc expand` | [definir] |
 | `expansion.price-per-block` | Precio por bloque de superficie nueva | 8 (provisional) |
 | `jp.notice-cooldown` | Segundos entre avisos de "no tienes JP" a un mismo jugador | 3 (provisional) |
@@ -253,6 +303,8 @@ Reglas de los cambios de estado:
 | `jp.earning.harvest` | Cultivos (`crops`), `chance`, `amount`, `cooldown` | valores provisionales |
 | `jp.earning.mob-kill` | `chance`, `amount`, `cooldown` y orígenes de aparición excluidos (`excluded-spawn-reasons`) | valores provisionales |
 | `jp.earning.distance` | Cada cuántos bloques (`every`), tope por segundo (`max-per-second`), `chance`, `amount`, `cooldown` | valores provisionales |
+| `citizenship.join-requirement` | JP mínimos para poder elegir ciudad (no se gastan; al llegar una vez queda desbloqueado) | 50 (provisional) |
+| `citizenship.initial-phase.max-depth` | Máximo de bloques bajo el terreno natural a los que puede minar un jugador en fase inicial | 30 |
 | `siege.attack-timer` | Duración del temporizador de ataque | 600 s |
 | `siege.vulnerability` | Duración de la vulnerabilidad | [definir] |
 | `siege.cooldown-defenders-win` | Recuperación si ganan los defensores | [definir] |

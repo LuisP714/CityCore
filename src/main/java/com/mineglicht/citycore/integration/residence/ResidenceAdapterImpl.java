@@ -27,6 +27,8 @@ import com.bekvon.bukkit.residence.protection.ResidenceManager;
  * - Se crea en modo admin: Residence no comprueba límites de jugador ni cobra.
  * - setProtection abre (TRUE) o cierra (FALSE) los flags de residence.protection-flags
  *   de config.yml para todos (por ejemplo, durante un asedio).
+ * - addMember / removeMember dan o quitan a un jugador los flags de residence.member-flags
+ *   en la región (los ciudadanos de la ciudad, SYS-02).
  *
  * Todo en el hilo principal. Si Residence no está activo, cada operación devuelve false
  * y se avisa en la consola, en vez de lanzar errores.
@@ -37,12 +39,18 @@ public class ResidenceAdapterImpl implements ResidenceAdapter {
 
     private final Server server;
     private final Supplier<List<String>> protectionFlags;
+    private final Supplier<List<String>> memberFlags;
     private final Logger logger;
 
-    /** @param protectionFlags flags de residence.protection-flags (se leen en cada uso: cambian con /cc reload) */
-    public ResidenceAdapterImpl(Server server, Supplier<List<String>> protectionFlags, Logger logger) {
+    /**
+     * @param protectionFlags flags de residence.protection-flags (se leen en cada uso: cambian con /cc reload)
+     * @param memberFlags     flags de residence.member-flags, que recibe cada ciudadano en la región de su ciudad
+     */
+    public ResidenceAdapterImpl(Server server, Supplier<List<String>> protectionFlags,
+                                Supplier<List<String>> memberFlags, Logger logger) {
         this.server = server;
         this.protectionFlags = protectionFlags;
+        this.memberFlags = memberFlags;
         this.logger = logger;
     }
 
@@ -53,9 +61,14 @@ public class ResidenceAdapterImpl implements ResidenceAdapter {
 
     /** Comprueba ya los flags de config.yml (al arrancar): lanza IllegalStateException si alguno no existe. */
     public void validate() {
-        for (String flag : protectionFlags.get()) {
+        validateFlags("residence.protection-flags", protectionFlags.get());
+        validateFlags("residence.member-flags", memberFlags.get());
+    }
+
+    private static void validateFlags(String key, List<String> flags) {
+        for (String flag : flags) {
             if (Flags.getFlag(flag) == null) {
-                throw new IllegalStateException("'" + flag + "' en 'residence.protection-flags' de config.yml "
+                throw new IllegalStateException("'" + flag + "' en '" + key + "' de config.yml "
                         + "no es un flag de Residence (por ejemplo, build, destroy, use o container).");
             }
         }
@@ -140,6 +153,44 @@ public class ResidenceAdapterImpl implements ResidenceAdapter {
     @Override
     public boolean hasRegion(UUID cityId) {
         return region(cityId) != null;
+    }
+
+    @Override
+    public boolean addMember(UUID cityId, UUID playerId) {
+        ClaimedResidence region = region(cityId);
+        if (region == null) {
+            logger.warning("[Residence] La ciudad " + cityId + " no tiene región: no se añadió al jugador "
+                    + playerId + ".");
+            return false;
+        }
+        String player = playerName(playerId);
+        boolean allSet = true;
+        for (String flag : memberFlags.get()) {
+            // Residence convierte el nombre del jugador a su UUID por dentro.
+            if (!region.getPermissions().setPlayerFlag(player, flag, FlagState.TRUE)) {
+                logger.warning("[Residence] No se pudo dar el flag '" + flag + "' a " + player + " en "
+                        + region.getName() + ".");
+                allSet = false;
+            }
+        }
+        return allSet;
+    }
+
+    @Override
+    public boolean removeMember(UUID cityId, UUID playerId) {
+        ClaimedResidence region = region(cityId);
+        if (region == null) {
+            return manager() != null; // sin región no hay nada que quitar (si Residence está activo)
+        }
+        // Quita todos sus flags de jugador en la región: solo CityCore se los da.
+        region.getPermissions().removeAllPlayerFlags(playerName(playerId));
+        return true;
+    }
+
+    /** Nombre del jugador para Residence (sin consultar a internet); si no se conoce, su UUID. */
+    private String playerName(UUID playerId) {
+        String name = server.getOfflinePlayer(playerId).getName();
+        return name != null ? name : playerId.toString();
     }
 
     private ClaimedResidence region(UUID cityId) {

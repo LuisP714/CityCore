@@ -45,7 +45,7 @@ public class ResidenceModule implements CityModule {
         // softdepend en plugin.yml: si Residence está instalado, se carga y se activa antes que CITYCORE.
         if (server.getPluginManager().getPlugin("Residence") != null) {
             ConfigManager config = services.get(ConfigManager.class);
-            real = new ResidenceAdapterImpl(server, () -> protectionFlags(config), logger);
+            real = new ResidenceAdapterImpl(server, () -> protectionFlags(config), () -> memberFlags(config), logger);
             services.register(ResidenceAdapter.class, real);
         } else {
             services.register(ResidenceAdapter.class, new PendingResidenceAdapter(logger));
@@ -73,5 +73,10 @@ public class ResidenceModule implements CityModule {
     /** residence.protection-flags, leído en cada uso (cambia con /cc reload). */
     private static List<String> protectionFlags(ConfigManager config) {
         return config.getSection("residence").getStringList("protection-flags");
+    }
+
+    /** residence.member-flags, leído en cada uso (cambia con /cc reload). */
+    private static List<String> memberFlags(ConfigManager config) {
+        return config.getSection("residence").getStringList("member-flags");
     }
 }
