@@ -83,11 +83,18 @@ com.mineglicht.citycore
 │       └── NaturalTerrainHeight          altura de generación del mundo
 │
 ├── jp/                                   SYS-03
-│   ├── api/ JpService, events/ JpChanged
+│   ├── api/ JpService, SpendResult, events/ JpChanged
 │   └── internal/
-│       ├── JpRepository, JpEarningEngine, AntiExploitService
-│       ├── RequirementService            requisitos y costes
-│       └── listeners/ Mining, Craft, Equip, Use
+│       ├── JpModule, JpServiceImpl       saldos en memoria (se cargan al conectarse, sin sacarlos)
+│       ├── JpRepository                  tabla jp_balances
+│       ├── JpEarningEngine               obtención: probabilidad × tramo del saldo, enfriamiento (jp.earning)
+│       ├── AntiExploitService            minerales colocados por jugadores (marcas en el chunk)
+│       ├── commands/JpCommand            /cc jp [jugador | give|take|set]
+│       ├── RequirementService            requisitos y costes (jp.mining y jp.items de config.yml)
+│       ├── NoticeLimiter                 un aviso de "no tienes JP" cada pocos segundos
+│       └── listeners/ JpLoadListener (carga al conectarse), MiningListener, CraftListener (crafteo y herrería),
+│                      EquipListener (armaduras), UseListener (picar, golpear, disparar),
+│                      EarningListener (minería, cosecha, mobs), DistanceTracker (distancia, cada segundo)
 │
 └── security/                             SYS-04
     ├── api/ SiegeService, events/ SiegeStarted, SiegeEnded, SiegeCancelled

@@ -133,8 +133,76 @@ Reglas de los cambios de estado:
 - Saldo por jugador con operaciones atómicas. La obtención por actividad usa probabilidades y cantidades de config, con antiexploit.
 - SYS-03 valida solo requisitos basados en JP (minerales, herramientas, armas, armaduras). No aplica restricciones de fase inicial.
 - El requisito se comprueba antes de la acción y la bloquea si no se cumple. Al minar, el descuento ocurre solo tras confirmar que la rotura no fue cancelada (`BlockBreakEvent` en `MONITOR` con `ignoreCancelled`).
-- Equipar armadura se bloquea por clic en inventario (incluido shift-click), clic derecho y dispensador. `PlayerArmorChangeEvent` es la red de seguridad: devuelve la pieza al inventario.
+- Equipar armadura se bloquea por clic en inventario (incluido shift-click, tecla numérica, F y arrastrar), clic derecho y dispensador. Sin red de seguridad con `PlayerArmorChangeEvent` (paso 3.3): ese evento también salta al entrar al servidor y le quitaría la armadura a quien ya la llevaba puesta.
 - Si el saldo baja de un requisito, el ítem queda inutilizable; nunca se destruye.
+
+### Saldo (paso 3.1)
+- Saldo entero (`long`) por jugador, nunca negativo. Un jugador sin fila en la tabla `jp_balances` tiene 0 JP; no se escribe nada hasta que cambia.
+- `spend` comprueba y descuenta en un único paso, en el hilo principal: devuelve `OK` o `INSUFFICIENT` y, si no alcanza, no cambia nada. `add` es una suma saturada (no puede dar la vuelta a negativo). Todo cambio lanza `JpChanged` (jugador, saldo anterior y nuevo, motivo); cargar un saldo no es un cambio.
+- Carga por jugador: el saldo se lee en `AsyncPlayerPreLoginEvent` (Paper lo lanza fuera del hilo principal, así que puede esperar a la base de datos), antes de que el jugador entre al mundo. Si la base de datos no responde, se rechaza la conexión con un mensaje (`jp.load-failed`) en vez de dejar entrar a alguien sin saldo. Los jugadores ya conectados al activar el plugin se cargan en el arranque.
+- Un saldo cargado no se saca de memoria hasta el reinicio (~100 bytes por jugador; 10 000 jugadores ≈ 1 MB). Así lo que hay en memoria siempre es correcto y la base de datos solo se escribe desde ahí: no hay carreras al salir y volver a entrar antes de un guardado, ni entre un admin y una conexión simultánea.
+- La API (`JpService`) es para jugadores con el saldo cargado (todo jugador conectado lo está); con uno no cargado lanza `IllegalStateException`.
+- Comandos: `/cc jp` muestra tu saldo (`citycore.jp`, todos). Con `citycore.admin.jp`: `/cc jp <jugador>` y `/cc jp give|take|set <jugador> <cantidad>` (`take` no baja de 0), quedan en la auditoría. Funcionan con jugadores desconectados que hayan entrado alguna vez: su saldo se lee en el hilo de la base de datos y la operación se hace al llegar (los nombres se buscan sin consultar a Mojang).
+- Los JP son personales: no se borran al eliminar una ciudad. En Alpha no hay JP colectivos, así que SYS-03 no es participante de la eliminación de ciudades.
+
+### Requisitos, costes y obtención (pasos 3.2–3.4; decisiones confirmadas)
+- Admins: el modo creativo y el permiso `citycore.admin.jp.bypass` ignoran requisitos y costes. El permiso no se da por defecto, tampoco a los OP: si no, al probar en supervivencia nunca se cobraría.
+- `config.yml` agrupa materiales para no repetir: `jp.mining.<grupo>: { blocks: [...], require, cost }` y `jp.items.<grupo>: { items: [...], require, craft-cost }`. Lo que no aparece es libre (carbón, madera, piedra). Valores `# PROVISIONAL`.
+- Minería: requisito y saldo se comprueban al romper; el coste se descuenta en `MONITOR` solo si la rotura no se canceló.
+  - Paso 3.2: hace falta llegar al requisito (`require`) y tener saldo para el coste (`cost`); si no, la rotura se cancela y se avisa con `jp.mining.requirement` o `jp.mining.cost`. El cobro se muestra en la barra de acción (`jp.mining.charged`), no en el chat.
+  - Los bloques con regla no se rompen con explosiones (TNT, creepers, camas...): la explosión ocurre, pero esos bloques quedan intactos. Si no, se extraerían minerales sin JP (antiexploit, R14).
+  - La tabla se arma una vez y se rehace solo si `config.yml` cambia (`/cc reload`); si la nueva tiene un error, se avisa y se mantiene la anterior. Al arrancar, un error en `jp.mining` impide activar el módulo con un mensaje claro.
+  - Valores de prueba (`# PROVISIONAL`, se balancean en Alpha; mandan los de `config.yml`):
+
+    | Grupo | Bloques | Requisito | Coste |
+    | --- | --- | --- | --- |
+    | cobre | `COPPER_ORE`, `DEEPSLATE_COPPER_ORE` | 5 | 1 |
+    | hierro | `IRON_ORE`, `DEEPSLATE_IRON_ORE` | 10 | 1 |
+    | redstone | `REDSTONE_ORE`, `DEEPSLATE_REDSTONE_ORE` | 20 | 1 |
+    | oro | `GOLD_ORE`, `DEEPSLATE_GOLD_ORE`, `NETHER_GOLD_ORE` | 20 | 2 |
+    | lapislazuli | `LAPIS_ORE`, `DEEPSLATE_LAPIS_ORE` | 25 | 2 |
+    | cuarzo | `NETHER_QUARTZ_ORE` | 30 | 2 |
+    | diamante | `DIAMOND_ORE`, `DEEPSLATE_DIAMOND_ORE` | 50 | 5 |
+    | esmeralda | `EMERALD_ORE`, `DEEPSLATE_EMERALD_ORE` | 60 | 5 |
+    | escombros-ancestrales | `ANCIENT_DEBRIS` | 80 | 10 |
+- Fabricación incluye la mesa de herrería (mejora a netherita), para que no sea una forma de saltarse los requisitos. Shift-click: se cobra por unidad fabricada si el saldo alcanza para todas; si no, se bloquea.
+  - Paso 3.3: se exige el requisito y se cobra `craft-cost` por unidad al sacar el resultado (mesa de crafteo y de herrería); el cobro sale en la barra de acción (`jp.craft.charged`). Un clic cuyo número de unidades no se puede saber (por ejemplo, Ctrl+Q) se cancela con un objeto con regla.
+  - Reparar (juntar dos herramientas gastadas) o adornar en la herrería no es fabricar: si el mismo objeto ya está entre los materiales, no se cobra.
+  - El crafter (crafteo automático) no fabrica objetos con regla: no hay jugador a quien cobrar.
+- Equipar (paso 3.3): sin el requisito no se puede poner la pieza por ningún camino de vanilla (casilla de armadura con clic, tecla numérica, F o arrastrando; shift-click; clic derecho; dispensador). Equipar no cuesta JP; se cancela la acción y la pieza se queda donde estaba. Si el saldo baja después, lo ya equipado no se quita.
+- "Usar" un objeto sin cumplir el requisito: romper bloques con la herramienta, golpear con el arma y disparar arco, ballesta o tridente. Lo demás queda libre.
+  - Paso 3.3: el arco se frena al disparar (la flecha no se gasta), la ballesta al cargarla y el tridente al empezar a cargarlo (cancelarlo ya lanzado podría dejarlo fuera del inventario; también frena su impulso). Usar no cuesta JP.
+- Valores de prueba de `jp.items` (`# PROVISIONAL`; mandan los de `config.yml`). Cada grupo de metal incluye espada, pico, hacha, pala, azada, lanza y las cuatro piezas de armadura:
+
+  | Grupo | Objetos | Requisito | Coste de fabricar |
+  | --- | --- | --- | --- |
+  | cobre | herramientas, armas y armadura de cobre | 5 | 1 |
+  | hierro | las de hierro y la cota de mallas (solo para equipar) | 10 | 2 |
+  | ballesta | `CROSSBOW` | 15 | 2 |
+  | oro | las de oro | 20 | 3 |
+  | tridente | `TRIDENT` (no se fabrica) | 40 | 0 |
+  | diamante | las de diamante | 50 | 8 |
+  | mazo | `MACE` | 60 | 5 |
+  | netherita | las de netherita (se cobra al mejorar en la herrería) | 80 | 15 |
+- El aviso de requisito no cumplido sale como mucho una vez cada `jp.notice-cooldown` segundos por jugador, sin llenar el chat.
+- Obtención en Alpha: minería de minerales (no cuentan los bloques colocados por jugadores), cosechar cultivos maduros, matar mobs y distancia recorrida; con probabilidad, cantidad y enfriamiento por actividad, todo `# PROVISIONAL`. La probabilidad según el saldo (R05) es una tabla de tramos configurable (por ejemplo, 0–99 JP ×1.0 y desde 100 ×0.5).
+  - Paso 3.4: cada actividad tiene `chance` (0 a 1), `amount` y `cooldown` (segundos sin ganar de esa actividad tras ganar). Probabilidad final = `chance` × multiplicador del tramo del saldo (`jp.earning.balance-tiers`, el último tramo cuyo `from` no supera el saldo; debe haber uno con `from: 0`). En creativo no se gana JP. Al ganar se avisa en la barra de acción (`jp.earned.<actividad>`).
+  - Minerales colocados por jugadores: su posición se apunta en los datos del chunk (PersistentDataContainer, `citycore:placed-ores`), no en la base de datos; al romperlos no dan JP y se borra la marca. Si un pistón los mueve, la marca se mueve con ellos.
+  - Cosecha: solo cultivos maduros (`Ageable` con la edad máxima).
+  - Mobs: solo hostiles (`Enemy`) que mató un jugador; no cuentan los de los orígenes en `jp.earning.mob-kill.excluded-spawn-reasons` (spawner, huevo, comandos).
+  - Distancia: no se usa `PlayerMoveEvent`. Una vez por segundo se leen las estadísticas de vanilla caminar, correr y agacharse (que no cuentan botes, carritos, caballos, élitros, nadar ni teletransportes), con un tope por segundo (`max-per-second`). Cada `every` bloques se tira el dado. Lo acumulado no se guarda al reiniciar.
+  - Valores de prueba (`# PROVISIONAL`; mandan los de `config.yml`):
+
+    | Actividad | Detalle | Probabilidad | JP | Enfriamiento |
+    | --- | --- | --- | --- | --- |
+    | Minería comunes | carbón, cobre, hierro | 10 % | 1 | 0 |
+    | Minería valiosos | oro, redstone, lapislázuli, cuarzo | 15 % | 1 | 0 |
+    | Minería raros | diamante, esmeralda, escombros ancestrales | 50 % | 2 | 0 |
+    | Cosecha | trigo, zanahoria, papa, remolacha, verruga, cacao | 3 % | 1 | 1 s |
+    | Mobs hostiles | excluye spawner, huevo y comandos | 20 % | 1 | 3 s |
+    | Distancia | cada 250 bloques, tope 20 bloques/s | 100 % | 1 | 0 |
+    | Tramos | 0–99 JP ×1.0; desde 100 JP ×0.5 | | | |
+- Fuera de Alpha por ahora (pendientes): exploración, matar jugadores, saqueos y misiones (requieren el antiexploit de combate y SYS-06).
 
 ## SYS-04 Seguridad
 
@@ -150,7 +218,7 @@ Reglas de los cambios de estado:
 - `TerritoryService` (parte de SYS-01): `getTerritory(cityId)` y `getCityAt(world, x, z)`.
 - `EconomyService` (stub): `getBalance(cityId)`, `charge(cityId, amount, reason)` → `OK | INSUFFICIENT_FUNDS | ERROR`, `refund(cityId, amount)`. En Alpha todo cobro da `OK` y se anota en la consola; el saldo es 0. Los montos son enteros (`long`) de GLICHTCOINS.
 - `CityLevelService` (stub): `getLevel(cityId)`; evento `CityLevelChanged`. En Alpha todas las ciudades están en nivel 1 y el evento no se lanza.
-- `JpService`: `getBalance(uuid)`, `add`, `spend`, `meets(uuid, requirement)`.
+- `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
 - `SiegeService`: `isUnderSiege(cityId)`; eventos `SiegeStarted`, `SiegeEnded(result)`, `SiegeCancelled`.
 - `ResidenceAdapter`: `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)` y `hasRegion(cityId)` (para verificar la eliminación). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`) es propio de la integración, que solo depende de core.
   - **Provisional:** mientras no se integre el `.jar` de Residence 6.0.4.2, `PendingResidenceAdapter` guarda las regiones solo en memoria y anota cada operación en la consola; los territorios no protegen nada en el mundo.
@@ -172,7 +240,14 @@ Reglas de los cambios de estado:
 | `territory.outline.spacing` | Bloques entre partículas del borde | 2 (provisional) |
 | `expansion.max-per-command` | Máximo de bloques por `/cc expand` | [definir] |
 | `expansion.price-per-block` | Precio por bloque de superficie nueva | 8 (provisional) |
-| `jp.*` | Probabilidades, cantidades, requisitos y costes | [definir] |
+| `jp.notice-cooldown` | Segundos entre avisos de "no tienes JP" a un mismo jugador | 3 (provisional) |
+| `jp.mining.<grupo>` | Bloques (`blocks`), requisito mínimo (`require`) y coste por bloque (`cost`) de cada grupo de minerales | valores provisionales |
+| `jp.items.<grupo>` | Objetos (`items`), requisito para fabricar, equipar y usar (`require`) y coste por unidad fabricada (`craft-cost`) | valores provisionales |
+| `jp.earning.balance-tiers` | Tramos de saldo (`from`) y multiplicador de la probabilidad de obtención (`multiplier`) | valores provisionales |
+| `jp.earning.mining` | `cooldown` y grupos (`groups.<grupo>`: `blocks`, `chance`, `amount`) de minerales que dan JP | valores provisionales |
+| `jp.earning.harvest` | Cultivos (`crops`), `chance`, `amount`, `cooldown` | valores provisionales |
+| `jp.earning.mob-kill` | `chance`, `amount`, `cooldown` y orígenes de aparición excluidos (`excluded-spawn-reasons`) | valores provisionales |
+| `jp.earning.distance` | Cada cuántos bloques (`every`), tope por segundo (`max-per-second`), `chance`, `amount`, `cooldown` | valores provisionales |
 | `siege.attack-timer` | Duración del temporizador de ataque | 600 s |
 | `siege.vulnerability` | Duración de la vulnerabilidad | [definir] |
 | `siege.cooldown-defenders-win` | Recuperación si ganan los defensores | [definir] |
