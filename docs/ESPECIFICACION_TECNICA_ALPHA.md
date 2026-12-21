@@ -138,6 +138,17 @@ Reglas de los cambios de estado:
 - `citycore.admin.initialphase.bypass` libra de las restricciones de la fase inicial y de no tener ciudad. Nadie lo tiene por defecto (tampoco los OP), como `citycore.admin.jp.bypass`, para poder probar con una cuenta OP. Se comprueba en cada acción; para el permiso de crear regiones, al conectarse o al cambiar de ciudad.
 - Jugador sin ciudad (Alpha): no vuelve a la fase inicial, no puede crear regiones y solo un administrador le asigna ciudad.
 
+### Ingreso por GUI (paso 4.3)
+
+- Puede elegir ciudad quien nunca ha tenido ciudad y tiene la selección desbloqueada. Quien perdió su ciudad no elige: solo un administrador se la asigna (paso 4.4).
+- Requisito de JP (`citizenship.join-requirement`): es un mínimo, se comprueba con `JpService.meets` y **no se gasta**. La primera vez que el saldo llega al requisito, la selección queda **desbloqueada para siempre** (tabla `citizenship_unlocked`, migración 2 del módulo): si luego gasta JP y baja del requisito, puede seguir eligiendo ("no tendrá que volver a reunir los JP"). Se comprueba al conectarse y con `JpChanged` cuando el saldo sube; al desbloquearse se avisa (`selection.unlocked`).
+- La GUI es un inventario de cofre con un objeto por ciudad (nombre, habitantes/capacidad, estado): verde si acepta ciudadanos (`canAcceptCitizens`) y rojo si no. Al hacer clic se llama a `join`: con `OK` se cierra, se avisa y se teletransporta al spawn de la ciudad; con `CITY_FULL` o `CITY_NOT_ACCEPTING` se avisa y se redibuja. Nadie puede sacar ni meter objetos en ella.
+- Cuándo se abre: al conectarse (así, si se desconecta antes de elegir, por salir, Alt+F4 o una caída, al volver se abre otra vez), al desbloquearse la selección estando conectado y al reaparecer tras morir.
+- **Si la cierra, se reabre sola** un tick después (Bukkit no deja abrir un inventario dentro del evento de cierre). Excepción, para que nadie quede atrapado (R11, "deberá esperar"): si ninguna ciudad acepta ciudadanos, se le deja cerrarla con un aviso (`selection.waiting`), y se le vuelve a abrir sola cuando puede haber plaza (`CitizenRemoved`, `CityStateChanged`, `CityCreated`). A quien la tiene abierta se le redibuja con cualquier cambio de ciudades o ciudadanos.
+- **Mientras elige, el jugador es invulnerable** (se cancela todo daño), también durante el tick en que la GUI se reabre. Deja de serlo al elegir, al cerrarla sin reapertura, al morir o al desconectarse. (Decisión del equipo, paso 4.3: no figura en el análisis funcional.)
+- Quien tiene `citycore.admin.initialphase.bypass` no recibe la GUI automáticamente.
+- Al apagar el plugin se cierra la GUI a quien la tenga abierta (si no, nadie cancelaría los clics).
+
 ### Datos y servicio (paso 4.1)
 
 - Tabla `citizenship_members` (`player_id` clave, `city_id`), con migración propia del módulo `citizenship`. Una fila por jugador que ha pertenecido alguna vez a una ciudad: con `city_id` es ciudadano de esa ciudad; con `city_id` NULL tuvo ciudad y ya no tiene. Sin fila, nunca tuvo ciudad (fase inicial). Las filas no se borran: quitar la ciudad pone `city_id` a NULL, así se sabe que no vuelve a la fase inicial.
@@ -272,6 +283,7 @@ Reglas de los cambios de estado:
 | `jp.earning.harvest` | Cultivos (`crops`), `chance`, `amount`, `cooldown` | valores provisionales |
 | `jp.earning.mob-kill` | `chance`, `amount`, `cooldown` y orígenes de aparición excluidos (`excluded-spawn-reasons`) | valores provisionales |
 | `jp.earning.distance` | Cada cuántos bloques (`every`), tope por segundo (`max-per-second`), `chance`, `amount`, `cooldown` | valores provisionales |
+| `citizenship.join-requirement` | JP mínimos para poder elegir ciudad (no se gastan; al llegar una vez queda desbloqueado) | 50 (provisional) |
 | `citizenship.initial-phase.max-depth` | Máximo de bloques bajo el terreno natural a los que puede minar un jugador en fase inicial | 30 |
 | `siege.attack-timer` | Duración del temporizador de ataque | 600 s |
 | `siege.vulnerability` | Duración de la vulnerabilidad | [definir] |

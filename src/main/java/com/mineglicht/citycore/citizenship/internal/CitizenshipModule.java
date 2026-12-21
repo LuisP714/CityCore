@@ -21,6 +21,7 @@ import com.mineglicht.citycore.core.service.ServiceRegistry;
 import com.mineglicht.citycore.core.storage.AsyncSaver;
 import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
+import com.mineglicht.citycore.jp.api.JpService;
 
 /** Módulo de ciudadanía (SYS-02). */
 public class CitizenshipModule implements CityModule {
@@ -33,6 +34,8 @@ public class CitizenshipModule implements CityModule {
     private final Consumer<Event> events;
     /** Restricciones de la fase inicial; al apagar devuelve los permisos quitados. */
     private InitialPhaseManager phase;
+    /** GUI de selección; al apagar se cierra a quien la tenga abierta. */
+    private CitySelectionGui gui;
 
     /**
      * @param plugin para registrar los listeners
@@ -62,6 +65,7 @@ public class CitizenshipModule implements CityModule {
         ConfigManager config = services.get(ConfigManager.class);
         // Se comprueba ya, para que un error en config.yml se vea al arrancar y no al minar.
         maxDepth(config);
+        joinRequirement(config);
 
         // Tablas y datos: el arranque es el único momento en que se espera a la base de datos.
         MigrationRunner migrations = services.get(MigrationRunner.class);
@@ -69,10 +73,11 @@ public class CitizenshipModule implements CityModule {
         CitizenshipRepository repository = new CitizenshipRepository();
         migrations.migrate(CitizenshipRepository.MODULE_ID, CitizenshipRepository.MIGRATIONS).join();
         List<CitizenshipRepository.Row> rows = database.submit(repository::loadAll).join();
+        List<UUID> unlocked = database.submit(repository::loadUnlocked).join();
 
         CityService cities = services.get(CityService.class);
         CitizenshipServiceImpl citizenship = new CitizenshipServiceImpl(repository, cities, events);
-        citizenship.load(rows);
+        citizenship.load(rows, unlocked);
 
         // Con el mismo objeto: CitizenshipService para quien quiera la API completa y
         // CitizenLookup para SYS-01, que desde ahora ya ve a los ciudadanos.
@@ -81,13 +86,24 @@ public class CitizenshipModule implements CityModule {
         services.get(AsyncSaver.class).register(ID, citizenship);
 
         // Fase inicial (paso 4.2).
+        MessageService messages = services.get(MessageService.class);
+        var pluginManager = plugin.getServer().getPluginManager();
         phase = new InitialPhaseManager(citizenship, plugin);
         NaturalTerrainHeight terrain = new NaturalTerrainHeight(new NamespacedKey(plugin, "natural-height"));
-        plugin.getServer().getPluginManager().registerEvents(new InitialPhaseListener(phase, terrain,
-                () -> maxDepth(config), services.get(MessageService.class), plugin.getServer()), plugin);
+        pluginManager.registerEvents(new InitialPhaseListener(phase, terrain,
+                () -> maxDepth(config), messages, plugin.getServer()), plugin);
+
+        // Ingreso por GUI (paso 4.3).
+        JoinRequirementValidator validator = new JoinRequirementValidator(citizenship,
+                services.get(JpService.class), () -> joinRequirement(config));
+        gui = new CitySelectionGui(cities, citizenship, messages, plugin.getServer());
+        CitySelectionListener selection = new CitySelectionListener(gui, validator, messages, plugin);
+        pluginManager.registerEvents(selection, plugin);
+
         // Jugadores ya conectados (por ejemplo, tras recargar el plugin): no pasarán por PlayerJoinEvent.
         for (Player player : plugin.getServer().getOnlinePlayers()) {
             phase.refreshRegionPermission(player);
+            selection.offerLater(player);
         }
 
         // Ciudadanos de una ciudad que ya no existe (por ejemplo, borrada antes de que la ciudadanía
@@ -107,9 +123,26 @@ public class CitizenshipModule implements CityModule {
     @Override
     public void onDisable() {
         // El último guardado lo hace CityCore (AsyncSaver.shutdown) después de apagar los módulos.
+        if (gui != null) {
+            // Si se queda abierta tras apagar el plugin, nadie cancelaría los clics y se podrían sacar los objetos.
+            for (Player player : plugin.getServer().getOnlinePlayers()) {
+                if (gui.isOpen(player)) {
+                    player.closeInventory();
+                }
+            }
+        }
         if (phase != null) {
             phase.releaseAll(plugin.getServer().getOnlinePlayers());
         }
+    }
+
+    /** citizenship.join-requirement: JP mínimos para elegir ciudad (no se gastan). */
+    private static long joinRequirement(ConfigManager config) {
+        int value = config.getInt("citizenship.join-requirement");
+        if (value < 0) {
+            throw new IllegalStateException("La clave 'citizenship.join-requirement' de config.yml debe ser 0 o más.");
+        }
+        return value;
     }
 
     /** citizenship.initial-phase.max-depth, leído en cada uso (así /cc reload lo cambia) y comprobado. */

@@ -8,12 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -25,11 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.mineglicht.citycore.cities.api.City;
-import com.mineglicht.citycore.cities.api.CityLocation;
-import com.mineglicht.citycore.cities.api.CityService;
 import com.mineglicht.citycore.cities.api.CityState;
-import com.mineglicht.citycore.cities.api.StateChange;
 import com.mineglicht.citycore.citizenship.api.events.CitizenJoined;
 import com.mineglicht.citycore.citizenship.api.events.CitizenRemoved;
 import com.mineglicht.citycore.core.storage.AsyncSaver;
@@ -78,6 +70,16 @@ class CitizenshipServiceImplTest {
         saver = new AsyncSaver(database, LOGGER, Runnable::run);
         saver.register("citizenship", service);
         return service;
+    }
+
+    /** Un servicio nuevo (como tras reiniciar el servidor) con lo que hay en la base de datos. */
+    private CitizenshipServiceImpl reload() {
+        saver.saveNow().join();
+        List<CitizenshipRepository.Row> rows = database.submit(repository::loadAll).join();
+        List<UUID> unlocked = database.submit(repository::loadUnlocked).join();
+        CitizenshipServiceImpl reloaded = newService();
+        reloaded.load(rows, unlocked);
+        return reloaded;
     }
 
     @Test
@@ -174,12 +176,8 @@ class CitizenshipServiceImplTest {
         citizenship.join(LUIS, fresno, "x");
         citizenship.join(EVA, lugo, "x");
         citizenship.remove(EVA, "x");
-        saver.saveNow().join();
 
-        // Un servicio nuevo (como tras reiniciar el servidor) con lo que hay en la base de datos.
-        List<CitizenshipRepository.Row> rows = database.submit(repository::loadAll).join();
-        CitizenshipServiceImpl reloaded = newService();
-        reloaded.load(rows);
+        CitizenshipServiceImpl reloaded = reload();
 
         assertEquals(Optional.of(lugo), reloaded.getCityOf(ANA));
         assertEquals(Optional.of(fresno), reloaded.getCityOf(LUIS));
@@ -198,72 +196,34 @@ class CitizenshipServiceImplTest {
         assertNotNull(citizenship.snapshot(), "Vuelve a estar pendiente");
     }
 
-    /**
-     * CityService de prueba: solo lo que usa la ciudadanía. canAcceptCitizens sigue
-     * la regla de la especificación (Activa o En recuperación, sin eliminación, con plaza).
-     */
-    private static final class FakeCities implements CityService {
-        private final Map<UUID, City> cities = new HashMap<>();
-        int capacity = 20;
-        CitizenshipServiceImpl lookup;
+    // ---------- Selección desbloqueada (paso 4.3) ----------
 
-        UUID add(String name, CityState state) {
-            UUID id = UUID.randomUUID();
-            cities.put(id, new City(id, name, name.toLowerCase(), Instant.EPOCH, state,
-                    new CityLocation("world", 0, 64, 0, 0, 0), null, false));
-            return id;
-        }
+    @Test
+    void desbloquearUnaSolaVez() {
+        assertFalse(citizenship.isSelectionUnlocked(ANA));
+        assertTrue(citizenship.unlockSelection(ANA));
+        assertFalse(citizenship.unlockSelection(ANA), "Ya lo estaba");
+        assertTrue(citizenship.isSelectionUnlocked(ANA));
+    }
 
-        void setState(UUID id, CityState state) {
-            cities.put(id, cities.get(id).withState(state));
-        }
+    @Test
+    void elDesbloqueoSobreviveAUnReinicio() {
+        citizenship.unlockSelection(ANA);
+        citizenship.unlockSelection(LUIS);
+        saver.saveNow().join();
+        citizenship.unlockSelection(LUIS); // repetido: no debe dar error al guardar
 
-        @Override
-        public Optional<City> getCity(UUID cityId) {
-            return Optional.ofNullable(cities.get(cityId));
-        }
+        CitizenshipServiceImpl reloaded = reload();
+        assertTrue(reloaded.isSelectionUnlocked(ANA));
+        assertTrue(reloaded.isSelectionUnlocked(LUIS));
+        assertFalse(reloaded.isSelectionUnlocked(EVA));
+    }
 
-        @Override
-        public Optional<City> getCityByKey(String key) {
-            return cities.values().stream().filter(c -> c.key().equals(key)).findFirst();
-        }
-
-        @Override
-        public Optional<City> getCityByPlayer(UUID playerId) {
-            return lookup.getCityOf(playerId).flatMap(this::getCity);
-        }
-
-        @Override
-        public Collection<City> getCities() {
-            return cities.values();
-        }
-
-        @Override
-        public Optional<CityState> getState(UUID cityId) {
-            return getCity(cityId).map(City::state);
-        }
-
-        @Override
-        public StateChange.Result setState(UUID cityId, CityState state, StateChange.Cause cause) {
-            throw new UnsupportedOperationException();
-        }
-
-        @Override
-        public int getCapacity() {
-            return capacity;
-        }
-
-        @Override
-        public int countCitizens(UUID cityId) {
-            return lookup.countCitizens(cityId);
-        }
-
-        @Override
-        public boolean canAcceptCitizens(UUID cityId) {
-            City city = cities.get(cityId);
-            return city != null && !city.pendingDeletion()
-                    && (city.state() == CityState.ACTIVE || city.state() == CityState.RECOVERING)
-                    && countCitizens(cityId) < capacity;
-        }
+    @Test
+    void siFallaElGuardadoDelDesbloqueoSeReintenta() {
+        citizenship.unlockSelection(ANA);
+        assertNotNull(citizenship.snapshot());
+        citizenship.onSaveFailed();
+        assertNotNull(citizenship.snapshot(), "Vuelve a estar pendiente");
     }
 }

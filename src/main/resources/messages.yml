@@ -259,3 +259,27 @@ initial-phase:
   nether-end: "<dark_purple>No puedes ir al Nether ni al End hasta que pertenezcas a una ciudad."
   # Al intentar minar demasiado hondo: <depth> (máximo de bloques bajo el terreno natural)
   too-deep: "<dark_purple>No puedes minar a más de <light_purple><depth></light_purple> bloques bajo el terreno hasta que pertenezcas a una ciudad."
+
+# Selección de ciudad (GUI). Mientras la GUI está abierta el jugador no recibe daño.
+selection:
+  # Título de la GUI.
+  title: "<dark_gray>Elige tu ciudad"
+  # Cada ciudad en la GUI (los nombres y descripciones de objetos no van en cursiva).
+  item:
+    # <city>
+    name: "<aqua><bold><city>"
+    # <citizens>, <capacity>
+    citizens: "<dark_gray>Habitantes: </dark_gray><aqua><citizens>/<capacity>"
+    # <state>
+    state: "<dark_gray>Estado: </dark_gray><light_purple><state>"
+    available: "<aqua>Haz clic para unirte"
+    unavailable: "<dark_purple>No acepta ciudadanos ahora"
+  # Al llegar al requisito de JP.
+  unlocked: "<prefix><light_purple>¡Ya tienes los JP necesarios! <aqua>Elige tu ciudad."
+  # <city>
+  joined: "<prefix><light_purple>Ahora eres ciudadano de <aqua><city></aqua>. ¡Bienvenido!"
+  full: "<prefix><dark_purple><light_purple><city></light_purple> está llena. Elige otra ciudad."
+  not-accepting: "<prefix><dark_purple><light_purple><city></light_purple> no acepta ciudadanos ahora. Elige otra ciudad."
+  teleport-failed: "<prefix><dark_purple>No se pudo llevarte al spawn de <light_purple><city></light_purple>: avisa a un administrador."
+  # Al cerrar la GUI cuando ninguna ciudad tiene plaza.
+  waiting: "<prefix><light_purple>Ninguna ciudad acepta ciudadanos ahora. <dark_gray>La selección se abrirá sola cuando haya una plaza."

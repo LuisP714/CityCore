@@ -76,10 +76,12 @@ com.mineglicht.citycore
 │   ├── api/ CitizenshipService (amplía CitizenLookup), events/ CitizenJoined, CitizenRemoved
 │   └── internal/
 │       ├── CitizenshipModule, CitizenshipServiceImpl   ciudadanía en memoria; se registra también como CitizenLookup
-│       ├── CitizenshipRepository         tabla citizenship_members (una fila por jugador que tuvo ciudad)
+│       ├── CitizenshipRepository         tablas citizenship_members (una fila por jugador que tuvo ciudad)
+│       │                                 y citizenship_unlocked (selección desbloqueada)
 │       ├── JoinResult                    resultado de entrar: OK, CITY_NOT_FOUND, ALREADY_CITIZEN, CITY_FULL, CITY_NOT_ACCEPTING
-│       ├── CitySelectionGui              persistente tras desconexión
-│       ├── JoinRequirementValidator
+│       ├── CitySelectionGui              cofre con las ciudades; clic = entrar y teletransporte; invulnerable mientras elige
+│       ├── CitySelectionListener         cuándo se abre/reabre la GUI (al conectarse, al desbloquear, al cerrarla, al haber plaza)
+│       ├── JoinRequirementValidator      puede elegir = nunca tuvo ciudad + selección desbloqueada (JP mínimos, no se gastan)
 │       ├── InitialPhaseManager           quién está en fase inicial; quita residence.create a quien no tiene ciudad
 │       ├── InitialPhaseListener          Nether/End, profundidad, permiso de regiones al conectarse y al cambiar de ciudad
 │       └── NaturalTerrainHeight          altura natural apuntada una vez por chunk (PDC), no WORLD_SURFACE_WG

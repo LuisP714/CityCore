@@ -41,9 +41,13 @@ public class CitizenshipServiceImpl implements CitizenshipService, AsyncSaver.Sa
     private final Map<UUID, Set<UUID>> citizensOf = new HashMap<>();
     /** Jugadores que han tenido ciudad alguna vez (la tengan ahora o no). */
     private final Set<UUID> hadCity = new HashSet<>();
+    /** Jugadores que ya llegaron al requisito de JP para elegir ciudad (paso 4.3). */
+    private final Set<UUID> unlocked = new HashSet<>();
 
     private final Set<UUID> dirty = new LinkedHashSet<>();
+    private final Set<UUID> dirtyUnlocked = new LinkedHashSet<>();
     private List<UUID> lastSnapshot = List.of();
+    private List<UUID> lastUnlockedSnapshot = List.of();
 
     /** @param events lanza un evento de Bukkit (PluginManager::callEvent) */
     public CitizenshipServiceImpl(CitizenshipRepository repository, CityService cities, Consumer<Event> events) {
@@ -53,13 +57,14 @@ public class CitizenshipServiceImpl implements CitizenshipService, AsyncSaver.Sa
     }
 
     /** Carga los datos leídos al arrancar (no es un cambio: no se guarda ni lanza eventos). */
-    public void load(Collection<CitizenshipRepository.Row> rows) {
+    public void load(Collection<CitizenshipRepository.Row> rows, Collection<UUID> unlockedPlayers) {
         for (CitizenshipRepository.Row row : rows) {
             hadCity.add(row.playerId());
             if (row.cityId() != null) {
                 link(row.playerId(), row.cityId());
             }
         }
+        unlocked.addAll(unlockedPlayers);
     }
 
     // ---------- CitizenshipService / CitizenLookup (API) ----------
@@ -137,6 +142,20 @@ public class CitizenshipServiceImpl implements CitizenshipService, AsyncSaver.Sa
         return Optional.of(cityId);
     }
 
+    /** true si el jugador ya llegó alguna vez al requisito de JP para elegir ciudad. */
+    public boolean isSelectionUnlocked(UUID playerId) {
+        return unlocked.contains(playerId);
+    }
+
+    /** Desbloquea la selección de ciudad para siempre. Devuelve true si no lo estaba. */
+    public boolean unlockSelection(UUID playerId) {
+        if (!unlocked.add(playerId)) {
+            return false;
+        }
+        dirtyUnlocked.add(playerId);
+        return true;
+    }
+
     private void link(UUID playerId, UUID cityId) {
         cityOf.put(playerId, cityId);
         citizensOf.computeIfAbsent(cityId, id -> new HashSet<>()).add(playerId);
@@ -146,20 +165,27 @@ public class CitizenshipServiceImpl implements CitizenshipService, AsyncSaver.Sa
 
     @Override
     public SqlAction snapshot() {
-        if (dirty.isEmpty()) {
+        if (dirty.isEmpty() && dirtyUnlocked.isEmpty()) {
             return null;
         }
         List<CitizenshipRepository.Row> rows = new ArrayList<>();
         for (UUID id : dirty) {
             rows.add(new CitizenshipRepository.Row(id, cityOf.get(id))); // null = sin ciudad
         }
+        List<UUID> newlyUnlocked = new ArrayList<>(dirtyUnlocked);
         lastSnapshot = new ArrayList<>(dirty);
+        lastUnlockedSnapshot = newlyUnlocked;
         dirty.clear();
-        return connection -> repository.saveAll(connection, rows);
+        dirtyUnlocked.clear();
+        return connection -> {
+            repository.saveAll(connection, rows);
+            repository.saveUnlocked(connection, newlyUnlocked);
+        };
     }
 
     @Override
     public void onSaveFailed() {
         dirty.addAll(lastSnapshot);
+        dirtyUnlocked.addAll(lastUnlockedSnapshot);
     }
 }

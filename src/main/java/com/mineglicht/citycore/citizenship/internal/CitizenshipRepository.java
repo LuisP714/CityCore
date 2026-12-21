@@ -41,7 +41,10 @@ public class CitizenshipRepository implements Repository<CitizenshipRepository.R
                             + "player_id TEXT PRIMARY KEY, "
                             + "city_id TEXT)",                  // NULL = sin ciudad, pero ya tuvo una
                     // Para contar o listar los ciudadanos de una ciudad sin recorrer toda la tabla.
-                    "CREATE INDEX citizenship_members_city ON citizenship_members (city_id)"));
+                    "CREATE INDEX citizenship_members_city ON citizenship_members (city_id)"),
+            // Paso 4.3: jugadores que ya llegaron al requisito de JP para elegir ciudad.
+            // Quedan desbloqueados aunque luego les baje el saldo ("no tendrá que volver a reunir los JP").
+            MigrationRunner.sql("CREATE TABLE citizenship_unlocked (player_id TEXT PRIMARY KEY)"));
 
     @Override
     public List<Row> loadAll(Connection connection) throws SQLException {
@@ -70,6 +73,30 @@ public class CitizenshipRepository implements Repository<CitizenshipRepository.R
                 } else {
                     s.setString(2, row.cityId().toString());
                 }
+                s.addBatch();
+            }
+            s.executeBatch();
+        }
+    }
+
+    /** Jugadores con la selección de ciudad desbloqueada (tabla citizenship_unlocked). */
+    public List<UUID> loadUnlocked(Connection connection) throws SQLException {
+        List<UUID> players = new ArrayList<>();
+        try (PreparedStatement s = connection.prepareStatement("SELECT player_id FROM citizenship_unlocked");
+             ResultSet r = s.executeQuery()) {
+            while (r.next()) {
+                players.add(UUID.fromString(r.getString(1)));
+            }
+        }
+        return players;
+    }
+
+    /** Añade jugadores desbloqueados (nunca se quitan; si ya estaban, no pasa nada). */
+    public void saveUnlocked(Connection connection, Collection<UUID> players) throws SQLException {
+        try (PreparedStatement s = connection.prepareStatement(
+                "INSERT INTO citizenship_unlocked (player_id) VALUES (?) ON CONFLICT(player_id) DO NOTHING")) {
+            for (UUID player : players) {
+                s.setString(1, player.toString());
                 s.addBatch();
             }
             s.executeBatch();
