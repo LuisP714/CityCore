@@ -108,7 +108,9 @@ com.mineglicht.citycore
     ├── api/ SiegeService, events/ SiegeStarted, SiegeEnded (con el enum Result), SiegeCancelled
     └── internal/
         ├── SecurityModule                depende de cities y residence; comprueba las duraciones siege.*
-        ├── golem/ GolemManager, GolemFactory, GolemRepository
+        ├── golem/ GolemManager (crear los que faltan, correa, solo daño de jugadores, reaparecer, huérfanos),
+        │          GolemFactory (entidad con PDC, tipo y vida de config, círculo de secundarios),
+        │          GolemRepository (tabla security_golems), GolemDataParticipant (al eliminar la ciudad)
         ├── siege/ SiegeManager, SiegeStateMachine, AttackListener
         ├── VulnerabilityService
         ├── RecoveryService               cooldown según quién gane

@@ -1,16 +1,30 @@
 package com.mineglicht.citycore.security.internal;
 
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 
+import org.bukkit.entity.Entity;
 import org.bukkit.event.Event;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitTask;
 
+import com.mineglicht.citycore.cities.api.City;
+import com.mineglicht.citycore.cities.api.CityService;
 import com.mineglicht.citycore.core.config.ConfigManager;
+import com.mineglicht.citycore.core.deletion.CityDataRegistry;
+import com.mineglicht.citycore.core.message.MessageService;
 import com.mineglicht.citycore.core.module.CityModule;
 import com.mineglicht.citycore.core.service.ServiceRegistry;
+import com.mineglicht.citycore.core.storage.AsyncSaver;
+import com.mineglicht.citycore.core.storage.DatabaseProvider;
+import com.mineglicht.citycore.core.storage.MigrationRunner;
 import com.mineglicht.citycore.security.api.SiegeService;
+import com.mineglicht.citycore.security.internal.golem.GolemDataParticipant;
+import com.mineglicht.citycore.security.internal.golem.GolemFactory;
+import com.mineglicht.citycore.security.internal.golem.GolemManager;
+import com.mineglicht.citycore.security.internal.golem.GolemRepository;
 import com.mineglicht.citycore.security.internal.siege.SiegeManager;
 
 /** Módulo de seguridad (SYS-04): Gólems, asedios, vulnerabilidad y recuperación. */
@@ -26,16 +40,19 @@ public class SecurityModule implements CityModule {
             "siege.cooldown-attackers-win"
     };
 
+    /** La correa y la reposición de Gólems se revisan una vez por segundo (20 ticks). */
+    private static final long GOLEM_CHECK_TICKS = 20;
+
     private final ServiceRegistry services;
     private final Logger logger;
-    // Se usan desde el paso 5.2 (Gólems y listeners) y 5.4 (eventos del asedio).
-    @SuppressWarnings("unused")
     private final Plugin plugin;
+    // Se usa desde el paso 5.4 (eventos del asedio).
     @SuppressWarnings("unused")
     private final Consumer<Event> events;
+    private BukkitTask golemTask;
 
     /**
-     * @param plugin para registrar los listeners
+     * @param plugin para registrar los listeners y la tarea de los Gólems
      * @param events lanza un evento de Bukkit (PluginManager::callEvent)
      */
     public SecurityModule(ServiceRegistry services, Logger logger, Plugin plugin, Consumer<Event> events) {
@@ -64,16 +81,53 @@ public class SecurityModule implements CityModule {
         for (String key : DURATION_KEYS) {
             duration(config, key);
         }
+        GolemFactory.validate(config);
 
         SiegeManager sieges = new SiegeManager();
         services.register(SiegeService.class, sieges);
 
-        logger.info("Seguridad cargada.");
+        // Gólems (paso 5.2). El arranque es el único momento en que se espera a la base de datos.
+        MigrationRunner migrations = services.get(MigrationRunner.class);
+        DatabaseProvider database = services.get(DatabaseProvider.class);
+        GolemRepository repository = new GolemRepository();
+        migrations.migrate(GolemRepository.MODULE_ID, GolemRepository.MIGRATIONS).join();
+        List<GolemRepository.Row> rows = database.submit(repository::loadAll).join();
+
+        CityService cities = services.get(CityService.class);
+        var server = plugin.getServer();
+        GolemFactory factory = new GolemFactory(plugin, config, services.get(MessageService.class));
+        // Leídos en cada uso: /cc reload los cambia para los Gólems que se creen después.
+        GolemManager golems = new GolemManager(repository, factory, cities, server, logger,
+                () -> GolemFactory.secondaryCount(config),
+                () -> GolemFactory.positive(config, "security.golems.secondary-radius"),
+                () -> GolemFactory.positive(config, "security.golems.leash-radius"));
+        golems.load(rows);
+        services.get(AsyncSaver.class).register(ID, golems);
+        server.getPluginManager().registerEvents(golems, plugin);
+        services.get(CityDataRegistry.class).register(new GolemDataParticipant(golems, entityId -> {
+            Entity entity = server.getEntity(entityId);
+            if (entity != null) {
+                entity.remove();
+            }
+        }));
+
+        // Primero se borran los duplicados ya cargados; después se crean los que falten.
+        golems.scanLoaded();
+        for (City city : cities.getCities()) {
+            golems.ensureGolems(city);
+        }
+        golemTask = server.getScheduler().runTaskTimer(plugin, golems::tick, GOLEM_CHECK_TICKS, GOLEM_CHECK_TICKS);
+
+        logger.info("Seguridad cargada: " + rows.size() + " Gólems guardados.");
     }
 
     @Override
     public void onDisable() {
-        // Nada que apagar todavía: los asedios llegan en el paso 5.4.
+        // El último guardado lo hace CityCore (AsyncSaver.shutdown) después de apagar los módulos.
+        // Los Gólems se quedan en el mundo: se guardan con su chunk.
+        if (golemTask != null) {
+            golemTask.cancel();
+        }
     }
 
     /** Una duración del asedio en segundos, leída en cada uso (así /cc reload la cambia) y comprobada. */

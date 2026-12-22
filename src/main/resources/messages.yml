@@ -312,3 +312,10 @@ citizen:
   removed-you: "<prefix><light_purple>Un administrador te quitó de <aqua><city></aqua>. Ahora no tienes ciudad."
   # Al ciudadano conectado cuando se elimina su ciudad: <city>
   city-deleted: "<prefix><light_purple>Tu ciudad <aqua><city></aqua> fue eliminada. Ahora no tienes ciudad."
+
+# Gólems de las ciudades (SYS-04)
+golem:
+  # Nombre visible sobre el Gólem (sin <prefix>): <city>
+  name:
+    main: "<gold><bold>Gólem guardián</bold> <yellow>de <city>"
+    secondary: "<yellow>Guardián de <city>"

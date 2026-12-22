@@ -1,0 +1,145 @@
+package com.mineglicht.citycore.security.internal.golem;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.logging.Logger;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import com.mineglicht.citycore.cities.api.CityLocation;
+import com.mineglicht.citycore.core.storage.AsyncSaver;
+import com.mineglicht.citycore.core.storage.DatabaseProvider;
+import com.mineglicht.citycore.core.storage.MigrationRunner;
+import com.mineglicht.citycore.security.internal.golem.GolemRepository.Row;
+
+/** Lo que se puede probar sin servidor: qué falta crear, guardar, cargar y eliminar. */
+class GolemManagerTest {
+
+    private static final Logger LOGGER = Logger.getLogger("GolemManagerTest");
+    private static final UUID LUGO = UUID.randomUUID();
+    private static final UUID FRESNO = UUID.randomUUID();
+
+    @TempDir
+    Path folder;
+
+    private DatabaseProvider database;
+    private final GolemRepository repository = new GolemRepository();
+    private GolemManager golems;
+    private AsyncSaver saver;
+
+    @BeforeEach
+    void setUp() {
+        database = new DatabaseProvider(folder.resolve("test.db"), LOGGER);
+        database.open();
+        new MigrationRunner(database).migrate(GolemRepository.MODULE_ID, GolemRepository.MIGRATIONS).join();
+        golems = newManager();
+    }
+
+    @AfterEach
+    void tearDown() {
+        database.close();
+    }
+
+    /** Sin fábrica ni servidor: solo los datos. */
+    private GolemManager newManager() {
+        GolemManager manager = new GolemManager(repository, null, null, null, LOGGER, () -> 2, () -> 6, () -> 16);
+        saver = new AsyncSaver(database, LOGGER, Runnable::run);
+        saver.register("security", manager);
+        return manager;
+    }
+
+    /** Un manager nuevo (como tras reiniciar el servidor) con lo que hay en la base de datos. */
+    private GolemManager reload() {
+        saver.saveNow().join();
+        List<Row> rows = database.submit(repository::loadAll).join();
+        GolemManager reloaded = newManager();
+        reloaded.load(rows);
+        return reloaded;
+    }
+
+    private static Row row(UUID city, int slot, UUID entity) {
+        return new Row(city, slot, entity, new CityLocation("world", 10.5, 64, -3.5, 0, 0));
+    }
+
+    @Test
+    void unaCiudadNuevaNecesitaElPrincipalYLosSecundarios() {
+        assertEquals(List.of(0, 1, 2), GolemManager.missingSlots(Set.of(), 2));
+    }
+
+    @Test
+    void soloFaltanLosQueNoEstan() {
+        assertEquals(List.of(2), GolemManager.missingSlots(Set.of(0, 1), 2));
+        assertEquals(List.of(), GolemManager.missingSlots(Set.of(0, 1, 2), 2));
+    }
+
+    @Test
+    void bajarLaCantidadNoPideBorrarNada() {
+        assertEquals(List.of(), GolemManager.missingSlots(Set.of(0, 1, 2, 3), 1));
+    }
+
+    @Test
+    void seGuardaYSeVuelveACargar() {
+        UUID entity = UUID.randomUUID();
+        golems.set(row(LUGO, 0, entity));
+        golems.set(row(LUGO, 1, null)); // muerto, pendiente de reaparecer
+
+        GolemManager reloaded = reload();
+
+        assertEquals(Set.of(0, 1), reloaded.slotsOf(LUGO));
+        assertEquals(entity, reloaded.get(LUGO, 0).orElseThrow().entityId());
+        assertNull(reloaded.get(LUGO, 1).orElseThrow().entityId());
+        assertEquals(new CityLocation("world", 10.5, 64, -3.5, 0, 0), reloaded.get(LUGO, 0).orElseThrow().home());
+    }
+
+    @Test
+    void cambiarLaEntidadActualizaLaFila() {
+        golems.set(row(LUGO, 0, UUID.randomUUID()));
+        saver.saveNow().join();
+        UUID respawned = UUID.randomUUID();
+        golems.set(row(LUGO, 0, respawned));
+
+        assertEquals(respawned, reload().get(LUGO, 0).orElseThrow().entityId());
+    }
+
+    @Test
+    void eliminarLaCiudadBorraSusGolemsYQuitaSusEntidades() {
+        UUID main = UUID.randomUUID();
+        UUID secondary = UUID.randomUUID();
+        golems.set(row(LUGO, 0, main));
+        golems.set(row(LUGO, 1, secondary));
+        golems.set(row(LUGO, 2, null));
+        golems.set(row(FRESNO, 0, UUID.randomUUID()));
+        saver.saveNow().join();
+
+        List<UUID> removed = new ArrayList<>();
+        GolemDataParticipant participant = new GolemDataParticipant(golems, removed::add);
+        assertFalse(participant.verify(LUGO).join());
+        participant.deleteCityData(LUGO).join();
+
+        assertEquals(Set.of(main, secondary), Set.copyOf(removed));
+        assertTrue(participant.verify(LUGO).join());
+        GolemManager reloaded = reload();
+        assertEquals(0, reloaded.count(LUGO));
+        assertEquals(1, reloaded.count(FRESNO)); // las demás ciudades no se tocan
+    }
+
+    @Test
+    void siFallaElGuardadoSeReintenta() {
+        golems.set(row(LUGO, 0, UUID.randomUUID()));
+        golems.snapshot(); // se "pierde": como si la escritura hubiera fallado
+        golems.onSaveFailed();
+
+        assertEquals(1, reload().count(LUGO));
+    }
+}

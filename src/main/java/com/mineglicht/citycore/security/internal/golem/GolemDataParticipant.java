@@ -1,0 +1,41 @@
+package com.mineglicht.citycore.security.internal.golem;
+
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+
+import com.mineglicht.citycore.core.deletion.CityDataParticipant;
+
+/**
+ * Al eliminar una ciudad, borra sus Gólems: las entidades cargadas se quitan del
+ * mundo al momento y las filas las borra después el AsyncSaver. Un Gólem que
+ * estuviera en un chunk sin cargar se borra cuando ese chunk se cargue (ya no
+ * tiene fila). verify comprueba que la ciudad ya no tiene Gólems.
+ */
+public class GolemDataParticipant implements CityDataParticipant {
+
+    private final GolemManager golems;
+    private final Consumer<UUID> removeEntity;
+
+    /** @param removeEntity quita del mundo la entidad con ese id, si está cargada */
+    public GolemDataParticipant(GolemManager golems, Consumer<UUID> removeEntity) {
+        this.golems = golems;
+        this.removeEntity = removeEntity;
+    }
+
+    @Override
+    public String getName() {
+        return "security";
+    }
+
+    @Override
+    public CompletableFuture<Void> deleteCityData(UUID cityId) {
+        golems.forgetCity(cityId).forEach(removeEntity);
+        return CompletableFuture.completedFuture(null);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> verify(UUID cityId) {
+        return CompletableFuture.completedFuture(golems.count(cityId) == 0);
+    }
+}

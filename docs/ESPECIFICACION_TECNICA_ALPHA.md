@@ -265,7 +265,22 @@ Reglas de los cambios de estado:
 
 - Módulo `security`, depende de `cities` y `residence`. Al arrancar comprueba que `siege.attack-timer`, `siege.vulnerability`, `siege.cooldown-defenders-win` y `siege.cooldown-attackers-win` son mayores que 0 (en segundos) y registra `SiegeService` en el `ServiceRegistry`.
 - Los asedios en curso viven solo en memoria (`SiegeManager`): se cancelan al reiniciar, así que no hay tabla de asedios.
-- Eventos (hilo principal): `SiegeStarted` (ciudad y jugador que dio el primer golpe), `SiegeEnded` (ciudad y resultado `ATTACKERS_WIN` o `DEFENDERS_WIN`, enum `SiegeEnded.Result`), `SiegeCancelled` (ciudad y motivo, sin vencedor). La lista de atacantes no va en `SiegeEnded` mientras no se decida (decisión abierta 5 del flujo).
+- Eventos (hilo principal): `SiegeStarted` (ciudad y jugador que dio el primer golpe), `SiegeEnded` (ciudad y resultado `ATTACKERS_WIN` o `DEFENDERS_WIN`, enum `SiegeEnded.Result`), `SiegeCancelled` (ciudad y motivo, sin vencedor). La lista de atacantes no va en `SiegeEnded` (decisión del paso 5.2: hasta que existan las recompensas, fuera de Alpha).
+
+### Gólems (paso 5.2)
+
+- Cada ciudad tiene un Gólem principal (número 0) y `security.golems.secondary-count` secundarios (números 1 en adelante). Cada uno lleva en su PDC su ciudad y su número: así se reconoce aunque el servidor se reinicie, sin depender del nombre ni del tipo.
+- Tipo de entidad configurable (`security.golems.main-entity` y `secondary-entity`, por defecto `IRON_GOLEM`): cualquier criatura viva que se pueda crear. Otros tipos traen su comportamiento de vanilla (el Warden se entierra solo si no detecta nada y ataca a todo el mundo, ciudadanos incluidos), así que hay que probarlos antes. Una entidad personalizada de otro plugin (MythicMobs, ModelEngine...) necesitaría un adaptador aparte, como el de Residence.
+- Posición: el principal en el spawn de la ciudad; los secundarios repartidos en círculo a `security.golems.secondary-radius` bloques del spawn, sobre el suelo. Cada Gólem guarda su sitio: si después cambia el spawn, no se mueve.
+- Se crean los que falten al crear la ciudad (`CityCreated`) y al arrancar (ciudades ya existentes, o si se sube `secondary-count`). Bajar la cantidad no borra los que ya existen.
+- Vida máxima: `security.golems.main-health` y `secondary-health`. Al morir no sueltan objetos ni experiencia.
+- Se mueven con la IA de su tipo (el Gólem de hierro se defiende y persigue), con correa: cada segundo, el que esté a más de `security.golems.leash-radius` bloques de su sitio vuelve a él teletransportado. Solo se revisan los chunks cargados; nunca se carga uno para esto.
+- Solo reciben daño de jugadores (también proyectiles y explosiones que provocaron, según el `DamageSource`). Mobs, lava, caídas, ahogarse, etc. se cancelan. `/kill` y caer al vacío sí cuentan, para no dejarlos atascados. Qué daño de jugador inicia un asedio y la invulnerabilidad cuando la ciudad no está Activa son del paso 5.3.
+- Reaparición (decisión 2): el principal reaparece al terminar la vulnerabilidad; un secundario que muere durante un asedio reaparece cuando el asedio termina o se cancela (pasos 5.4 a 5.6). Fuera de un asedio, cualquier Gólem que muera reaparece en su sitio al momento (en el paso 5.2, sin asedios, siempre).
+- Si un Gólem falta aunque su chunk ya cargó sus entidades, se repone. Un Gólem marcado que no es el que apunta su fila (de una ciudad eliminada o un duplicado) se borra cuando se carga su chunk.
+- Fin del asedio para quien sigue golpeando secundarios (decisión 4): al terminar el asedio la ciudad ya no está Activa y sus Gólems son invulnerables a jugadores, así que no tiene efecto.
+- Datos: tabla `security_golems` (`city_id`, `slot`, `entity_id` o NULL si está muerto, `world`, `x`, `y`, `z`; clave `city_id` + `slot`), migración propia del módulo `security`. En memoria; el `AsyncSaver` guarda las filas que cambian.
+- Eliminación de una ciudad: `GolemDataParticipant` quita del mundo sus Gólems cargados y borra sus filas; los de chunks sin cargar se borran al cargarse. `verify` comprueba que la ciudad ya no tiene Gólems.
 
 ## Contratos entre módulos
 
@@ -315,6 +330,11 @@ Reglas de los cambios de estado:
 | `siege.vulnerability` | Duración de la vulnerabilidad | [definir] |
 | `siege.cooldown-defenders-win` | Recuperación si ganan los defensores | [definir] |
 | `siege.cooldown-attackers-win` | Recuperación si ganan los atacantes | [definir] |
+| `security.golems.main-entity` / `secondary-entity` | Tipo de entidad del Gólem principal y de los secundarios | IRON_GOLEM |
+| `security.golems.main-health` / `secondary-health` | Vida máxima del principal y de los secundarios | 200 / 100 (provisional) |
+| `security.golems.secondary-count` | Gólems secundarios por ciudad | 2 (provisional) |
+| `security.golems.secondary-radius` | Distancia de los secundarios al spawn de la ciudad | 6 (provisional) |
+| `security.golems.leash-radius` | Distancia a su sitio a partir de la cual un Gólem vuelve teletransportado | 16 (provisional) |
 
 ## Fuera de alcance en Alpha
 
