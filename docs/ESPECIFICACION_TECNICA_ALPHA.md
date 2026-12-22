@@ -282,6 +282,18 @@ Reglas de los cambios de estado:
 - Datos: tabla `security_golems` (`city_id`, `slot`, `entity_id` o NULL si está muerto, `world`, `x`, `y`, `z`; clave `city_id` + `slot`), migración propia del módulo `security`. En memoria; el `AsyncSaver` guarda las filas que cambian.
 - Eliminación de una ciudad: `GolemDataParticipant` quita del mundo sus Gólems cargados y borra sus filas; los de chunks sin cargar se borran al cargarse. `verify` comprueba que la ciudad ya no tiene Gólems.
 
+### Detección del ataque (paso 5.3)
+
+- `AttackListener` decide qué hacer con el daño de un jugador a un Gólem (golpe, proyectil o explosión que provocó; el responsable sale del `DamageSource` de Paper: el tirador de una flecha, quien encendió la TNT; un lobo domesticado o un creeper no cuentan como el jugador):
+  - Ciudadano de la ciudad del Gólem (`CityService.getCityByPlayer`): se cancela y se avisa en la action bar (`golem.own-city`). Vale para el principal y los secundarios, en cualquier estado.
+  - Ciudad en eliminación: invulnerable.
+  - Asedio en curso en esa ciudad (`SiegeService.isUnderSiege`, mientras corre el temporizador de ataque): el golpe cuenta para el asedio.
+  - Ciudad Activa: el golpe inicia un ataque (golpear un secundario también).
+  - Cualquier otro caso (En recuperación, Inactiva, Bloqueada, o En guerra con el asedio ya resuelto, es decir, durante la vulnerabilidad): invulnerable, con aviso `golem.invulnerable` (ciudad y estado).
+- SYS-04 tiene la última palabra sobre el daño de jugadores a sus Gólems: el listener actúa en prioridad `HIGH` y, si el golpe cuenta, lo permite aunque otro plugin (por ejemplo Residence) lo hubiera cancelado. No toca ningún otro daño.
+- No hay excepción para administradores: un OP sin ciudad que golpee un Gólem de una ciudad Activa también inicia un ataque.
+- Paso 5.3 (provisional hasta el 5.4): un golpe que cuenta solo se anota en la consola; en el 5.4 inicia el asedio.
+
 ## Contratos entre módulos
 
 - `CityService`: `getCity(id)`, `getCityByKey(key)`, `getCityByPlayer(uuid)`, `getCities()`, `getState(id)`, `setState(id, state, cause)`, `getCapacity()`, `countCitizens(id)`, `canAcceptCitizens(id)`. La expansión no está en la API: solo la usa `/cc expand`, dentro del propio módulo (`ExpansionService`).

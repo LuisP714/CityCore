@@ -25,6 +25,7 @@ import com.mineglicht.citycore.security.internal.golem.GolemDataParticipant;
 import com.mineglicht.citycore.security.internal.golem.GolemFactory;
 import com.mineglicht.citycore.security.internal.golem.GolemManager;
 import com.mineglicht.citycore.security.internal.golem.GolemRepository;
+import com.mineglicht.citycore.security.internal.siege.AttackListener;
 import com.mineglicht.citycore.security.internal.siege.SiegeManager;
 
 /** Módulo de seguridad (SYS-04): Gólems, asedios, vulnerabilidad y recuperación. */
@@ -110,6 +111,13 @@ public class SecurityModule implements CityModule {
                 entity.remove();
             }
         }));
+
+        // Detección del ataque (paso 5.3). PROVISIONAL hasta el paso 5.4: un golpe que cuenta
+        // solo se anota en la consola, para poder probarlo; en el 5.4 empezará el asedio.
+        server.getPluginManager().registerEvents(new AttackListener(golems, cities, sieges,
+                services.get(MessageService.class),
+                (city, slot, attacker, outcome) -> logger.info("Golpe de " + attacker.getName() + " al Gólem "
+                        + slot + " de " + city.name() + ": cuenta como ataque (" + outcome + ").")), plugin);
 
         // Primero se borran los duplicados ya cargados; después se crean los que falten.
         golems.scanLoaded();

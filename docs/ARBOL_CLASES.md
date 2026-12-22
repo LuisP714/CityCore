@@ -111,7 +111,7 @@ com.mineglicht.citycore
         ├── golem/ GolemManager (crear los que faltan, correa, solo daño de jugadores, reaparecer, huérfanos),
         │          GolemFactory (entidad con PDC, tipo y vida de config, círculo de secundarios),
         │          GolemRepository (tabla security_golems), GolemDataParticipant (al eliminar la ciudad)
-        ├── siege/ SiegeManager, SiegeStateMachine, AttackListener
+        ├── siege/ SiegeManager, SiegeStateMachine, AttackListener (qué golpe de jugador cuenta: decide())
         ├── VulnerabilityService
         ├── RecoveryService               cooldown según quién gane
         └── PvpBlockListener

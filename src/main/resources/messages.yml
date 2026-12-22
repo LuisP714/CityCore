@@ -319,3 +319,7 @@ golem:
   name:
     main: "<gold><bold>Gólem guardián</bold> <yellow>de <city>"
     secondary: "<yellow>Guardián de <city>"
+  # En la action bar, al golpear un Gólem de tu propia ciudad.
+  own-city: "<red>No puedes atacar a los Gólems de tu ciudad."
+  # En la action bar, al golpear un Gólem de una ciudad que no se puede atacar: <city>, <state>
+  invulnerable: "<red><city> está <state>: sus Gólems no se pueden atacar."

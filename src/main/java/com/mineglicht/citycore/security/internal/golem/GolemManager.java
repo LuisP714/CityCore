@@ -114,6 +114,11 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
         return Optional.ofNullable(golems.get(new Key(cityId, slot)));
     }
 
+    /** De qué ciudad es y qué número tiene el Gólem que representa esa entidad (vacío si no es uno de los nuestros). */
+    public Optional<Key> golemOf(UUID entityId) {
+        return Optional.ofNullable(byEntity.get(entityId));
+    }
+
     /** Números que faltan: el principal (0) y los secundarios del 1 a {@code secondaryCount}. */
     static List<Integer> missingSlots(Set<Integer> existing, int secondaryCount) {
         List<Integer> missing = new ArrayList<>();
