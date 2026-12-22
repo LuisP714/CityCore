@@ -323,3 +323,12 @@ golem:
   own-city: "<red>No puedes atacar a los Gólems de tu ciudad."
   # En la action bar, al golpear un Gólem de una ciudad que no se puede atacar: <city>, <state>
   invulnerable: "<red><city> está <state>: sus Gólems no se pueden atacar."
+
+# Asedios: avisos a todo el servidor (SYS-04)
+siege:
+  # <city>, <attacker>, <minutes>
+  started: "<prefix><red><bold>¡<city> está bajo asedio!</bold> <gold><attacker></gold> atacó sus Gólems. Los atacantes tienen <yellow><minutes> min</yellow> para derribar al Gólem guardián."
+  ended:
+    # <city>
+    attackers-win: "<prefix><red>¡Cayó el Gólem guardián de <gold><city></gold>! Los atacantes ganan el asedio."
+    defenders-win: "<prefix><green><gold><city></gold> resistió el asedio: el Gólem guardián sigue en pie. Los defensores ganan."

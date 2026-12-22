@@ -25,7 +25,7 @@ import net.kyori.adventure.text.Component;
  *
  * - Un ciudadano nunca daña a los Gólems de su propia ciudad.
  * - Ciudad Activa: el golpe inicia un ataque.
- * - Asedio en curso (temporizador de ataque corriendo): el golpe cuenta para el asedio.
+ * - Asedio en curso (temporizador de ataque corriendo) y ciudad En guerra: el golpe cuenta.
  * - En cualquier otro caso (En recuperación, Inactiva, Bloqueada, en eliminación,
  *   o En guerra con el asedio ya resuelto) los Gólems son invulnerables a jugadores.
  *
@@ -77,7 +77,9 @@ public class AttackListener implements Listener {
         if (pendingDeletion) {
             return Outcome.INVULNERABLE;
         }
-        if (underSiege) {
+        // Solo si la ciudad sigue En guerra: si un admin la puso Inactiva en mitad del asedio,
+        // sus Gólems ya son invulnerables.
+        if (underSiege && state == CityState.AT_WAR) {
             return Outcome.SIEGE_HIT;
         }
         return state == CityState.ACTIVE ? Outcome.START_ATTACK : Outcome.INVULNERABLE;

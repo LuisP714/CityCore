@@ -10,6 +10,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import java.util.function.DoubleSupplier;
 import java.util.function.IntSupplier;
 import java.util.logging.Logger;
@@ -42,7 +44,7 @@ import com.mineglicht.citycore.security.internal.golem.GolemRepository.Row;
  * - Se crean los que falten al crear una ciudad y al arrancar (nunca se borran los que sobran).
  * - Correa: cada segundo, el que esté lejos de su sitio vuelve a él (solo los de chunks cargados).
  * - Solo reciben daño de jugadores; el resto (mobs, lava, caídas...) se cancela.
- * - Si uno muere, reaparece en su sitio (paso 5.2: aún no hay asedios que lo retrasen).
+ * - Si uno muere, reaparece en su sitio, salvo que el asedio lo retenga (setRespawnHold, paso 5.4).
  * - Un Gólem marcado que no es el que apunta su fila (de una ciudad eliminada, o un
  *   duplicado) se borra cuando se carga su chunk.
  *
@@ -66,6 +68,10 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
     private Set<Key> lastSnapshot = Set.of();
     /** Gólems que no pudieron aparecer y ya se avisó en la consola (para no repetirlo cada segundo). */
     private final Set<Key> warned = new HashSet<>();
+    /** A quién avisar cuando muere un Gólem: (ciudad, número). */
+    private BiConsumer<UUID, Integer> deathListener = (cityId, slot) -> { };
+    /** Si devuelve true para (ciudad, número), ese Gólem muerto espera para reaparecer. */
+    private BiPredicate<UUID, Integer> respawnHold = (cityId, slot) -> false;
 
     /**
      * @param factory y server solo se usan con el servidor en marcha (en las pruebas pueden ser null)
@@ -91,6 +97,16 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
                 byEntity.put(row.entityId(), row.key());
             }
         }
+    }
+
+    /** Quién recibe el aviso de que murió un Gólem (el asedio, paso 5.4). */
+    public void setDeathListener(BiConsumer<UUID, Integer> listener) {
+        this.deathListener = listener;
+    }
+
+    /** Qué Gólems muertos deben esperar para reaparecer (mientras dura un asedio, paso 5.4). */
+    public void setRespawnHold(BiPredicate<UUID, Integer> hold) {
+        this.respawnHold = hold;
     }
 
     // ---------------------------------------------------------------- consultas
@@ -249,7 +265,7 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
             }
             // Muerto, o no está aunque su chunk ya cargó sus entidades: se repone. Si en
             // realidad estaba en otro chunk sin cargar, al cargarse se borra como duplicado.
-            if (homeEntitiesLoaded(world, row.home())) {
+            if (!respawnHold.test(row.cityId(), row.slot()) && homeEntitiesLoaded(world, row.home())) {
                 cities.getCity(row.cityId())
                         .filter(city -> !city.pendingDeletion())
                         .ifPresent(city -> spawnAt(row, city.name()));
@@ -311,7 +327,7 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
         }
     }
 
-    /** Al morir no suelta nada y queda pendiente de reaparecer (el siguiente tick lo repone). */
+    /** Al morir no suelta nada y queda pendiente de reaparecer; se avisa al asedio. */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDeath(EntityDeathEvent event) {
         Key key = byEntity.get(event.getEntity().getUniqueId());
@@ -321,6 +337,7 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
         event.getDrops().clear();
         event.setDroppedExp(0);
         set(golems.get(key).withEntity(null));
+        deathListener.accept(key.cityId(), key.slot());
     }
 
     // ---------------------------------------------------------------- guardado

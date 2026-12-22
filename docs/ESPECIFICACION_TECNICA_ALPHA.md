@@ -292,7 +292,17 @@ Reglas de los cambios de estado:
   - Cualquier otro caso (En recuperación, Inactiva, Bloqueada, o En guerra con el asedio ya resuelto, es decir, durante la vulnerabilidad): invulnerable, con aviso `golem.invulnerable` (ciudad y estado).
 - SYS-04 tiene la última palabra sobre el daño de jugadores a sus Gólems: el listener actúa en prioridad `HIGH` y, si el golpe cuenta, lo permite aunque otro plugin (por ejemplo Residence) lo hubiera cancelado. No toca ningún otro daño.
 - No hay excepción para administradores: un OP sin ciudad que golpee un Gólem de una ciudad Activa también inicia un ataque.
-- Paso 5.3 (provisional hasta el 5.4): un golpe que cuenta solo se anota en la consola; en el 5.4 inicia el asedio.
+- Un golpe solo cuenta como golpe de asedio si hay asedio y la ciudad sigue En guerra (si un administrador la pone Inactiva o Bloqueada en mitad del asedio, sus Gólems ya son invulnerables).
+
+### Asedio (paso 5.4)
+
+- `SiegeStateMachine` (lógica pura) guarda qué ciudades están en asedio y quién dio el primer golpe. Transiciones: empezar, ganan los atacantes, ganan los defensores, cancelar. Cada final solo vale si el asedio seguía en curso, así que solo hay un final: si el Gólem principal muere justo cuando vence el temporizador, gana el primero que llegue.
+- Primer golpe a un Gólem de una ciudad Activa: `setState(AT_WAR, SYSTEM)`; si no cambia (por ejemplo, la ciudad entró en eliminación), no empieza nada. Después, temporizador de ataque `siege.attack-timer` (no persistente, id `siege:<ciudad>`, tipo `siege-attack`), `SiegeStarted` y aviso a todo el servidor (`siege.started`: ciudad, atacante, minutos redondeados hacia arriba). Un segundo "primer golpe" no reinicia nada.
+- Muere el Gólem principal con el asedio en curso: se detiene el temporizador y ganan los atacantes (`SiegeEnded(ATTACKERS_WIN)`, aviso `siege.ended.attackers-win`). La muerte de un secundario no termina nada.
+- Vence el temporizador con el principal vivo: ganan los defensores (`SiegeEnded(DEFENDERS_WIN)`, aviso `siege.ended.defenders-win`).
+- Mientras dura el asedio, los Gólems muertos (secundarios) no reaparecen; reaparecen cuando el asedio termina.
+- Provisional hasta el paso 5.5: al terminar, gane quien gane, la ciudad pasa directamente a En recuperación y los Gólems reaparecen; el 5.5 añade la vulnerabilidad (con el principal sin reaparecer hasta que acabe) y el cooldown hasta volver a Activa.
+- Pendiente hasta el paso 5.6: cambio de estado por un administrador o reinicio durante un asedio.
 
 ## Contratos entre módulos
 

@@ -28,6 +28,12 @@ class AttackListenerTest {
     }
 
     @Test
+    void siUnAdminCambiaElEstadoEnMitadDelAsedioSonInvulnerables() {
+        assertEquals(Outcome.INVULNERABLE, AttackListener.decide(false, CityState.INACTIVE, false, true));
+        assertEquals(Outcome.INVULNERABLE, AttackListener.decide(false, CityState.BLOCKED, false, true));
+    }
+
+    @Test
     void sinAsedioYSinEstarActivaSonInvulnerables() {
         assertEquals(Outcome.INVULNERABLE, AttackListener.decide(false, CityState.AT_WAR, false, false));
         assertEquals(Outcome.INVULNERABLE, AttackListener.decide(false, CityState.RECOVERING, false, false));

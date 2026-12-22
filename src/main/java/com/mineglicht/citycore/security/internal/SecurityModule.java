@@ -20,6 +20,7 @@ import com.mineglicht.citycore.core.service.ServiceRegistry;
 import com.mineglicht.citycore.core.storage.AsyncSaver;
 import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
+import com.mineglicht.citycore.core.timer.PersistentTimerService;
 import com.mineglicht.citycore.security.api.SiegeService;
 import com.mineglicht.citycore.security.internal.golem.GolemDataParticipant;
 import com.mineglicht.citycore.security.internal.golem.GolemFactory;
@@ -47,8 +48,6 @@ public class SecurityModule implements CityModule {
     private final ServiceRegistry services;
     private final Logger logger;
     private final Plugin plugin;
-    // Se usa desde el paso 5.4 (eventos del asedio).
-    @SuppressWarnings("unused")
     private final Consumer<Event> events;
     private BukkitTask golemTask;
 
@@ -84,9 +83,6 @@ public class SecurityModule implements CityModule {
         }
         GolemFactory.validate(config);
 
-        SiegeManager sieges = new SiegeManager();
-        services.register(SiegeService.class, sieges);
-
         // Gólems (paso 5.2). El arranque es el único momento en que se espera a la base de datos.
         MigrationRunner migrations = services.get(MigrationRunner.class);
         DatabaseProvider database = services.get(DatabaseProvider.class);
@@ -112,12 +108,17 @@ public class SecurityModule implements CityModule {
             }
         }));
 
-        // Detección del ataque (paso 5.3). PROVISIONAL hasta el paso 5.4: un golpe que cuenta
-        // solo se anota en la consola, para poder probarlo; en el 5.4 empezará el asedio.
-        server.getPluginManager().registerEvents(new AttackListener(golems, cities, sieges,
-                services.get(MessageService.class),
-                (city, slot, attacker, outcome) -> logger.info("Golpe de " + attacker.getName() + " al Gólem "
-                        + slot + " de " + city.name() + ": cuenta como ataque (" + outcome + ").")), plugin);
+        // Asedio (paso 5.4): el primer golpe lo empieza, la muerte del principal o el temporizador lo terminan.
+        MessageService messages = services.get(MessageService.class);
+        SiegeManager sieges = new SiegeManager(cities, services.get(PersistentTimerService.class), messages,
+                events, server, logger, () -> duration(config, "siege.attack-timer"));
+        services.register(SiegeService.class, sieges);
+        golems.setDeathListener(sieges::onGolemDeath);
+        golems.setRespawnHold(sieges::holdsRespawn);
+
+        // Detección del ataque (paso 5.3): los golpes que cuentan van al asedio.
+        server.getPluginManager().registerEvents(new AttackListener(golems, cities, sieges, messages,
+                sieges::onHit), plugin);
 
         // Primero se borran los duplicados ya cargados; después se crean los que falten.
         golems.scanLoaded();
