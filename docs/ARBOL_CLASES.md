@@ -113,7 +113,7 @@ com.mineglicht.citycore
         │          GolemRepository (tabla security_golems), GolemDataParticipant (al eliminar la ciudad)
         ├── siege/ SiegeManager (empieza y termina el asedio, temporizador, eventos y avisos),
         │          SiegeStateMachine (asedios en curso, un solo final), AttackListener (qué golpe de jugador cuenta: decide())
-        ├── VulnerabilityService
+        ├── VulnerabilityService          protección de Residence apagada tras ganar los atacantes; el principal espera
         ├── RecoveryService               cooldown según quién gane
-        └── PvpBlockListener
+        └── PvpBlockListener              PvP bloqueado si la víctima o el atacante están en una ciudad En recuperación
 ```

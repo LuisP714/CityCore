@@ -332,3 +332,16 @@ siege:
     # <city>
     attackers-win: "<prefix><red>¡Cayó el Gólem guardián de <gold><city></gold>! Los atacantes ganan el asedio."
     defenders-win: "<prefix><green><gold><city></gold> resistió el asedio: el Gólem guardián sigue en pie. Los defensores ganan."
+  vulnerability:
+    # <city>, <minutes>
+    started: "<prefix><red><gold><city></gold> queda vulnerable durante <yellow><minutes> min</yellow>: su protección está desactivada."
+    # <city>
+    ended: "<prefix><green><gold><city></gold> recupera sus defensas: vuelve el Gólem guardián y se restaura la protección."
+  recovery:
+    # <city>
+    ended: "<prefix><green><gold><city></gold> termina su recuperación y vuelve a estar Activa."
+
+# PvP (SYS-04)
+pvp:
+  # En la action bar, al atacar a un jugador dentro de una ciudad En recuperación: <city>
+  recovering: "<red><city> está En recuperación: no hay PvP en su territorio."

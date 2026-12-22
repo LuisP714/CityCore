@@ -6,12 +6,14 @@ import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import com.mineglicht.citycore.cities.api.City;
 import com.mineglicht.citycore.cities.api.CityService;
+import com.mineglicht.citycore.cities.territory.api.TerritoryService;
 import com.mineglicht.citycore.core.config.ConfigManager;
 import com.mineglicht.citycore.core.deletion.CityDataRegistry;
 import com.mineglicht.citycore.core.message.MessageService;
@@ -21,7 +23,9 @@ import com.mineglicht.citycore.core.storage.AsyncSaver;
 import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
 import com.mineglicht.citycore.core.timer.PersistentTimerService;
+import com.mineglicht.citycore.integration.residence.ResidenceAdapter;
 import com.mineglicht.citycore.security.api.SiegeService;
+import com.mineglicht.citycore.security.api.events.SiegeEnded;
 import com.mineglicht.citycore.security.internal.golem.GolemDataParticipant;
 import com.mineglicht.citycore.security.internal.golem.GolemFactory;
 import com.mineglicht.citycore.security.internal.golem.GolemManager;
@@ -109,9 +113,23 @@ public class SecurityModule implements CityModule {
         }));
 
         // Asedio (paso 5.4): el primer golpe lo empieza, la muerte del principal o el temporizador lo terminan.
+        // Después (paso 5.5): vulnerabilidad si ganan los atacantes, y recuperación hasta volver a Activa.
         MessageService messages = services.get(MessageService.class);
-        SiegeManager sieges = new SiegeManager(cities, services.get(PersistentTimerService.class), messages,
-                events, server, logger, () -> duration(config, "siege.attack-timer"));
+        PersistentTimerService timers = services.get(PersistentTimerService.class);
+        SiegeManager.Broadcast broadcast = (key, values) -> {
+            for (Player player : server.getOnlinePlayers()) {
+                messages.send(player, key, values);
+            }
+            messages.send(server.getConsoleSender(), key, values);
+        };
+        RecoveryService recovery = new RecoveryService(cities, timers, broadcast, logger,
+                // siege.cooldown-attackers-win o siege.cooldown-defenders-win
+                result -> duration(config, "siege.cooldown-"
+                        + (result == SiegeEnded.Result.ATTACKERS_WIN ? "attackers" : "defenders") + "-win"));
+        VulnerabilityService vulnerability = new VulnerabilityService(cities, services.get(ResidenceAdapter.class),
+                timers, recovery, broadcast, logger, () -> duration(config, "siege.vulnerability"));
+        SiegeManager sieges = new SiegeManager(cities, timers, vulnerability, recovery, broadcast, events, logger,
+                () -> duration(config, "siege.attack-timer"));
         services.register(SiegeService.class, sieges);
         golems.setDeathListener(sieges::onGolemDeath);
         golems.setRespawnHold(sieges::holdsRespawn);
@@ -119,6 +137,9 @@ public class SecurityModule implements CityModule {
         // Detección del ataque (paso 5.3): los golpes que cuentan van al asedio.
         server.getPluginManager().registerEvents(new AttackListener(golems, cities, sieges, messages,
                 sieges::onHit), plugin);
+        // PvP bloqueado dentro de una ciudad En recuperación (paso 5.5).
+        server.getPluginManager().registerEvents(new PvpBlockListener(cities, services.get(TerritoryService.class),
+                messages), plugin);
 
         // Primero se borran los duplicados ya cargados; después se crean los que falten.
         golems.scanLoaded();

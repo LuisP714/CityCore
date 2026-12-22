@@ -301,8 +301,17 @@ Reglas de los cambios de estado:
 - Muere el Gólem principal con el asedio en curso: se detiene el temporizador y ganan los atacantes (`SiegeEnded(ATTACKERS_WIN)`, aviso `siege.ended.attackers-win`). La muerte de un secundario no termina nada.
 - Vence el temporizador con el principal vivo: ganan los defensores (`SiegeEnded(DEFENDERS_WIN)`, aviso `siege.ended.defenders-win`).
 - Mientras dura el asedio, los Gólems muertos (secundarios) no reaparecen; reaparecen cuando el asedio termina.
-- Provisional hasta el paso 5.5: al terminar, gane quien gane, la ciudad pasa directamente a En recuperación y los Gólems reaparecen; el 5.5 añade la vulnerabilidad (con el principal sin reaparecer hasta que acabe) y el cooldown hasta volver a Activa.
-- Pendiente hasta el paso 5.6: cambio de estado por un administrador o reinicio durante un asedio.
+- Al terminar: si ganan los atacantes, vulnerabilidad; si ganan los defensores, recuperación (paso 5.5).
+- Pendiente hasta el paso 5.6: cambio de estado por un administrador o reinicio durante un asedio o una vulnerabilidad.
+
+### Vulnerabilidad y recuperación (paso 5.5)
+
+- Ganan los atacantes → `VulnerabilityService`: la protección de Residence de esa ciudad se apaga (`setProtection(cityId, false)`, solo esa ciudad) durante `siege.vulnerability`, con aviso a todo el servidor (`siege.vulnerability.started`: ciudad, minutos). La ciudad sigue En guerra con el asedio ya resuelto: sus Gólems son invulnerables y el principal no reaparece; los secundarios sí (el asedio terminó). Los atacantes pueden saquear porque no hay protección.
+- Al terminar la vulnerabilidad: `setProtection(cityId, true)`, el principal vuelve a reaparecer en su sitio, aviso `siege.vulnerability.ended` y empieza la recuperación con `siege.cooldown-attackers-win`. Si Residence falla al apagar o restaurar, se avisa en la consola y el ciclo sigue.
+- Ganan los defensores → `RecoveryService` directamente, con `siege.cooldown-defenders-win`. La protección no se toca.
+- Recuperación: `setState(RECOVERING, SYSTEM)` y temporizador persistente (`recovery:<ciudad>`, tipo `siege-recovery`): sobrevive a un reinicio con el tiempo que le quedaba. Al vencer, si la ciudad sigue En recuperación pasa a Activa (aviso `siege.recovery.ended`) y se puede atacar de nuevo; si un administrador cambió el estado mientras tanto, no se fuerza Activa.
+- El temporizador de vulnerabilidad no es persistente (es parte del asedio, que se cancela al reiniciar; restaurar las defensas en ese caso es del paso 5.6).
+- PvP (`PvpBlockListener`, R13): se cancela el daño entre jugadores (golpe, flecha, poción...; el responsable sale del `DamageSource`) si la víctima o el atacante están dentro del territorio de una ciudad En recuperación, con aviso `pvp.recovering` en la action bar del atacante. Hacerse daño a uno mismo no cuenta. Fuera de la recuperación no se toca el PvP (reglas del servidor y de Residence).
 
 ## Contratos entre módulos
 
