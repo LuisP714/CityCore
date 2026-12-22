@@ -11,8 +11,8 @@ Reemplaza al flujo anterior "SYS-01 a SYS-04" (16-12-2026). Lucho (LuisP714) ade
 | 2.2 Residence | `ResidenceAdapter`, `PendingResidenceAdapter`, `ResidenceAdapterImpl` (Residence 5.1.4.1) | Lucho | Hecho |
 | 2.3–2.5 Ciudades | Modelo, `CityStateMachine`, `CityService`, territorio rectangular, `TerritoryService.getCityAt`, expansión con reversión, borde con partículas, `messages.yml` | Lucho | Hecho y probado en el servidor |
 | 3 JP | Saldo, requisitos y costes, obtención, antiexploit | Lucho | Hecho |
-| **4 Ciudadanía** | SYS-02 | **Mardaks** | Hecho (rama `feature/citizenship`; falta probar en el servidor y el PR a `develop`) |
-| **5 Seguridad** | SYS-04 | **Mardaks** | Pendiente (después del paso 4) |
+| **4 Ciudadanía** | SYS-02 | **Mardaks** | Hecho (PR #5 y #6 unidos en `develop`; falta probar en el servidor) |
+| **5 Seguridad** | SYS-04 | **Mardaks** | Hecho (rama `feature/security`; falta probar en el servidor) |
 
 Nombres reales frente al flujo anterior: `CitizenshipLookup` → `CitizenLookup`; `CityDataOwner` → `CityDataParticipant`; `NoopResidenceAdapter` → `PendingResidenceAdapter`; el territorio está en `TerritoryService`, aparte de `CityService`.
 
@@ -75,6 +75,7 @@ security/
 └── internal/
     ├── golem/ GolemManager, GolemFactory, GolemRepository
     ├── siege/ SiegeManager, SiegeStateMachine, AttackListener
+    ├── commands/ SiegeCommand, GolemCommand
     ├── VulnerabilityService
     ├── RecoveryService
     └── PvpBlockListener
@@ -82,13 +83,13 @@ security/
 
 Subpasos, uno por vez y cada uno compilando con `mvn -q package`:
 
-- [ ] **5.1 Módulo y API.** `SecurityModule` (depende de core, cities, residence), `SiegeService.isUnderSiege(cityId)` registrado en `ServiceRegistry`, eventos `SiegeStarted`, `SiegeEnded(result)`, `SiegeCancelled`. Claves nuevas en `config.yml` marcadas `# PROVISIONAL`: `siege.vulnerability`, `siege.cooldown-defenders-win`, `siege.cooldown-attackers-win`.
-- [ ] **5.2 Gólems.** `GolemFactory` crea el Gólem principal y los secundarios de una ciudad, marcados con PDC (ciudad y tipo). `GolemRepository` + tabla `security_golems` con migración propia. `GolemManager` los genera al crear la ciudad (evento `CityCreated`) y para ciudades existentes sin Gólem al arrancar; los elimina con `CityDataParticipant` al borrar la ciudad.
-- [ ] **5.3 Detección del ataque.** `AttackListener`: daño de un jugador no ciudadano (cuerpo a cuerpo, proyectil o explosión que provocó) con la ciudad Activa. Sin jugador responsable no cuenta. Ciudadanos nunca dañan Gólems de su ciudad. Si la ciudad no está Activa, Gólems invulnerables a jugadores.
-- [ ] **5.4 Asedio.** `SiegeStateMachine` + `SiegeManager`: primer golpe → `setState(EN_GUERRA, SYSTEM)` + temporizador `siege.attack-timer` + `SiegeStarted`. Muere el principal antes de tiempo → ganan atacantes; vence el temporizador con el principal vivo → ganan defensores. `SiegeEnded(result)`.
-- [ ] **5.5 Vulnerabilidad y recuperación.** Ganan atacantes → `VulnerabilityService`: `setProtection(cityId, false)` durante `siege.vulnerability`; al terminar, reaparece el principal y `setProtection(true)`. Después (o directamente si ganan defensores) → En recuperación + `RecoveryService` con el cooldown según quién ganó → Activa. `PvpBlockListener`: PvP bloqueado dentro de una ciudad En recuperación.
-- [ ] **5.6 Cancelaciones.** Un admin pone Inactiva o Bloqueada (`CityStateChanged` con causa `ADMIN`) → cancelar asedio, detener temporizadores, restaurar protección y defensas, `SiegeCancelled`, sin vencedor. Reinicio del servidor durante un asedio → lo mismo al arrancar.
-- [ ] **5.7 Comandos y pruebas.** Subcomandos de consulta/administración de asedio si hacen falta (proponerlos antes); tests unitarios de `SiegeStateMachine` y de los temporizadores en `src/test/java`; actualizar la sección "Estado" de `CLAUDE.md` y las decisiones en la especificación.
+- [x] **5.1 Módulo y API.** *(Hecho en la rama `feature/security`. Las claves `siege.*` ya estaban en `config.yml` con valores provisionales. `SiegeEnded.Result` es un enum dentro del evento. `SiegeManager` aún no tiene asedios.)* `SecurityModule` (depende de core, cities, residence), `SiegeService.isUnderSiege(cityId)` registrado en `ServiceRegistry`, eventos `SiegeStarted`, `SiegeEnded(result)`, `SiegeCancelled`. Claves nuevas en `config.yml` marcadas `# PROVISIONAL`: `siege.vulnerability`, `siege.cooldown-defenders-win`, `siege.cooldown-attackers-win`.
+- [x] **5.2 Gólems.** *(Hecho. Decisiones 1 a 5 resueltas abajo; tipo de entidad configurable (`IRON_GOLEM` por defecto); clase nueva `GolemDataParticipant`. Ver la especificación, "Gólems (paso 5.2)".)* `GolemFactory` crea el Gólem principal y los secundarios de una ciudad, marcados con PDC (ciudad y tipo). `GolemRepository` + tabla `security_golems` con migración propia. `GolemManager` los genera al crear la ciudad (evento `CityCreated`) y para ciudades existentes sin Gólem al arrancar; los elimina con `CityDataParticipant` al borrar la ciudad.
+- [x] **5.3 Detección del ataque.** *(Hecho. Golpe con asedio en curso también cuenta; durante la vulnerabilidad, invulnerables. SYS-04 permite el golpe aunque otro plugin lo cancele. Hasta el 5.4 un ataque solo se anota en la consola.)* `AttackListener`: daño de un jugador no ciudadano (cuerpo a cuerpo, proyectil o explosión que provocó) con la ciudad Activa. Sin jugador responsable no cuenta. Ciudadanos nunca dañan Gólems de su ciudad. Si la ciudad no está Activa, Gólems invulnerables a jugadores.
+- [x] **5.4 Asedio.** *(Hecho. `SiegeStateMachine` garantiza un solo final; secundarios muertos esperan al final del asedio; avisos a todo el servidor. Provisional hasta el 5.5: al terminar, directamente En recuperación.)* `SiegeStateMachine` + `SiegeManager`: primer golpe → `setState(EN_GUERRA, SYSTEM)` + temporizador `siege.attack-timer` + `SiegeStarted`. Muere el principal antes de tiempo → ganan atacantes; vence el temporizador con el principal vivo → ganan defensores. `SiegeEnded(result)`.
+- [x] **5.5 Vulnerabilidad y recuperación.** *(Hecho. La ciudad sigue En guerra durante la vulnerabilidad; recuperación persistente; no se pisa un cambio de estado del admin; PvP bloqueado si la víctima o el atacante están dentro. Ver la especificación, "Vulnerabilidad y recuperación (paso 5.5)".)* Ganan atacantes → `VulnerabilityService`: `setProtection(cityId, false)` durante `siege.vulnerability`; al terminar, reaparece el principal y `setProtection(true)`. Después (o directamente si ganan defensores) → En recuperación + `RecoveryService` con el cooldown según quién ganó → Activa. `PvpBlockListener`: PvP bloqueado dentro de una ciudad En recuperación.
+- [x] **5.6 Cancelaciones.** *(Hecho. Al reiniciar, la ciudad En guerra vuelve a Activa: una línea nueva en `CityStateMachine` de Lucho (avisarle). Al arrancar, todas las ciudades recuperan la protección; En recuperación sin temporizador → Activa. También se cancela al eliminar la ciudad.)* Un admin pone Inactiva o Bloqueada (`CityStateChanged` con causa `ADMIN`) → cancelar asedio, detener temporizadores, restaurar protección y defensas, `SiegeCancelled`, sin vencedor. Reinicio del servidor durante un asedio → lo mismo al arrancar.
+- [x] **5.7 Comandos y pruebas.** *(Hecho: `/cc siege [ciudad]` (todos) y `/cc golems <ciudad> [move | respawn]` (admin), rechazados durante el asedio y la vulnerabilidad. Tests de `SiegeStateMachine`, temporizadores, cancelaciones, estado por fase, colocación de Gólems y formato del tiempo. Ver la especificación, "Comandos (paso 5.7)".)* Subcomandos de consulta/administración de asedio si hacen falta (proponerlos antes); tests unitarios de `SiegeStateMachine` y de los temporizadores en `src/test/java`; actualizar la sección "Estado" de `CLAUDE.md` y las decisiones en la especificación.
 
 **Listo cuando:** en el servidor de pruebas un jugador ataca un Gólem, la ciudad pasa a En guerra, se resuelven los dos finales (gana atacante / gana defensor) con sus temporizadores, la protección de Residence se apaga y se restaura, la ciudad vuelve a Activa, y poner Inactiva o reiniciar cancela el asedio sin vencedor.
 
@@ -96,11 +97,11 @@ Subpasos, uno por vez y cada uno compilando con `mvn -q package`:
 
 No están en la especificación; preguntarlas o dejarlas en config como `# PROVISIONAL` antes de programarlas:
 
-1. Cuántos Gólems secundarios tiene cada ciudad y dónde aparecen (¿junto al spawn de la ciudad?).
-2. Vida del Gólem principal y de los secundarios, y si los secundarios reaparecen al morir o al terminar el asedio.
-3. Qué pasa si el Gólem principal sale del territorio o muere por causas no relacionadas con el asedio.
-4. Qué cuenta como "fin del asedio" para jugadores que siguen atacando a los secundarios.
-5. Si `SiegeEnded` debe incluir la lista de atacantes (útil para recompensas de JP, que están fuera de Alpha).
+1. Cuántos Gólems secundarios tiene cada ciudad y dónde aparecen (¿junto al spawn de la ciudad?). *(Resuelto en 5.2: `secondary-count` secundarios en círculo a `secondary-radius` bloques del spawn; el principal en el spawn.)*
+2. Vida del Gólem principal y de los secundarios, y si los secundarios reaparecen al morir o al terminar el asedio. *(Resuelto en 5.2: vida en config; un secundario muerto en asedio reaparece al terminar o cancelarse el asedio; fuera de asedio, al momento.)*
+3. Qué pasa si el Gólem principal sale del territorio o muere por causas no relacionadas con el asedio. *(Resuelto en 5.2: correa con `leash-radius` y solo reciben daño de jugadores; si muere fuera de asedio, reaparece al momento.)*
+4. Qué cuenta como "fin del asedio" para jugadores que siguen atacando a los secundarios. *(Resuelto: al terminar, la ciudad ya no está Activa y sus Gólems son invulnerables a jugadores.)*
+5. Si `SiegeEnded` debe incluir la lista de atacantes (útil para recompensas de JP, que están fuera de Alpha). *(Resuelto en 5.2: no, hasta que existan las recompensas.)*
 
 Fuera de Alpha (no implementar): habilidades de los Gólems, saqueo, recompensas de asedio, efectos de la especialización.
 

@@ -33,7 +33,8 @@ class CityStateMachineTest {
     @Test
     void sys04SoloMueveElCicloDeGuerra() {
         assertEquals(EnumSet.of(AT_WAR), targets(ACTIVE, SYSTEM));
-        assertEquals(EnumSet.of(RECOVERING), targets(AT_WAR, SYSTEM));
+        // A Activa: asedio cancelado sin vencedor (reinicio del servidor, paso 5.6).
+        assertEquals(EnumSet.of(RECOVERING, ACTIVE), targets(AT_WAR, SYSTEM));
         assertEquals(EnumSet.of(ACTIVE), targets(RECOVERING, SYSTEM));
         assertEquals(EnumSet.noneOf(CityState.class), targets(INACTIVE, SYSTEM));
         assertEquals(EnumSet.noneOf(CityState.class), targets(BLOCKED, SYSTEM));
