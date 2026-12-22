@@ -327,6 +327,14 @@ Reglas de los cambios de estado:
 - Al apagar el plugin también se restaura la protección de las ciudades vulnerables (primera red de seguridad; si el servidor se cae, lo arregla el arranque).
 - PvP (`PvpBlockListener`, R13): se cancela el daño entre jugadores (golpe, flecha, poción...; el responsable sale del `DamageSource`) si la víctima o el atacante están dentro del territorio de una ciudad En recuperación, con aviso `pvp.recovering` en la action bar del atacante. Hacerse daño a uno mismo no cuenta. Fuera de la recuperación no se toca el PvP (reglas del servidor y de Residence).
 
+### Comandos (paso 5.7)
+
+- `/cc siege [ciudad]` (permiso `citycore.siege`, todos por defecto): fase de seguridad de la ciudad indicada por su clave o, sin argumento, de la ciudad en la que está el jugador. Fases: asedio, vulnerable, en recuperación (cada una con su tiempo restante, `m:ss` o `h:mm:ss`, redondeado hacia arriba al segundo) o ninguna (con el estado de la ciudad). Mensajes `siege.status.*`.
+- `/cc golems <ciudad>` (permiso `citycore.admin.golems`, op): lista los Gólems de la ciudad con su estado (vivo con su vida, chunk sin cargar, muerto) y su posición de guardia. Mensajes `golems.*`.
+- `/cc golems <ciudad> move` (solo jugadores): recoloca la posición de guardia en el punto del jugador: el principal en el punto exacto, los secundarios en círculo a `security.golems.secondary-radius`, sobre el suelo. Los vivos con el chunk cargado se teletransportan, los de chunks sin cargar solo cambian su posición guardada, los muertos aparecen. Auditoría `golems.move`.
+- `/cc golems <ciudad> respawn`: hace aparecer los Gólems que faltan y cura a todos. Auditoría `golems.respawn`.
+- `move` y `respawn` se rechazan con la ciudad en eliminación (`city.being-deleted`) o durante un asedio o la vulnerabilidad (`golems.busy`): no deben cambiar el resultado de un asedio.
+
 ## Contratos entre módulos
 
 - `CityService`: `getCity(id)`, `getCityByKey(key)`, `getCityByPlayer(uuid)`, `getCities()`, `getState(id)`, `setState(id, state, cause)`, `getCapacity()`, `countCitizens(id)`, `canAcceptCitizens(id)`. La expansión no está en la API: solo la usa `/cc expand`, dentro del propio módulo (`ExpansionService`).

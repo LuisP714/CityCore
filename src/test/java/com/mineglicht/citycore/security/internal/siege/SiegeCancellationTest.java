@@ -207,6 +207,30 @@ class SiegeCancellationTest {
         assertEquals(CityState.ACTIVE, state());
     }
 
+    // ---------- status (paso 5.7, /cc siege) ----------
+
+    @Test
+    void estadoEnCadaFaseConSuTiempo() {
+        assertEquals(SiegeManager.Phase.NONE, sieges.status(lugo).phase());
+        assertTrue(sieges.status(lugo).remaining().isEmpty());
+
+        sieges.start(lugo, "Lugo", ANA, "Ana");
+        advance(100);
+        assertEquals(new SiegeManager.Status(SiegeManager.Phase.SIEGE, java.util.Optional.of(Duration.ofSeconds(ATTACK - 100))),
+                sieges.status(lugo));
+
+        sieges.onGolemDeath(lugo, GolemFactory.MAIN_SLOT);
+        assertEquals(SiegeManager.Phase.VULNERABLE, sieges.status(lugo).phase());
+        assertEquals(Duration.ofSeconds(VULNERABILITY), sieges.status(lugo).remaining().orElseThrow());
+
+        advance(VULNERABILITY);
+        assertEquals(SiegeManager.Phase.RECOVERING, sieges.status(lugo).phase());
+        assertEquals(Duration.ofSeconds(COOLDOWN), sieges.status(lugo).remaining().orElseThrow());
+
+        advance(COOLDOWN);
+        assertEquals(SiegeManager.Phase.NONE, sieges.status(lugo).phase());
+    }
+
     @Test
     void enRecuperacionConTemporizadorNoSeToca() {
         cities.setState(lugo, CityState.AT_WAR, StateChange.Cause.SYSTEM);

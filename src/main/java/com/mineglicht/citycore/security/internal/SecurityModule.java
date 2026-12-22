@@ -14,6 +14,8 @@ import org.bukkit.scheduler.BukkitTask;
 import com.mineglicht.citycore.cities.api.City;
 import com.mineglicht.citycore.cities.api.CityService;
 import com.mineglicht.citycore.cities.territory.api.TerritoryService;
+import com.mineglicht.citycore.core.admin.AuditLog;
+import com.mineglicht.citycore.core.command.CommandRegistry;
 import com.mineglicht.citycore.core.config.ConfigManager;
 import com.mineglicht.citycore.core.deletion.CityDataRegistry;
 import com.mineglicht.citycore.core.message.MessageService;
@@ -26,6 +28,8 @@ import com.mineglicht.citycore.core.timer.PersistentTimerService;
 import com.mineglicht.citycore.integration.residence.ResidenceAdapter;
 import com.mineglicht.citycore.security.api.SiegeService;
 import com.mineglicht.citycore.security.api.events.SiegeEnded;
+import com.mineglicht.citycore.security.internal.commands.GolemCommand;
+import com.mineglicht.citycore.security.internal.commands.SiegeCommand;
 import com.mineglicht.citycore.security.internal.golem.GolemDataParticipant;
 import com.mineglicht.citycore.security.internal.golem.GolemFactory;
 import com.mineglicht.citycore.security.internal.golem.GolemManager;
@@ -148,8 +152,13 @@ public class SecurityModule implements CityModule {
         server.getPluginManager().registerEvents(new AttackListener(golems, cities, sieges, messages,
                 sieges::onHit), plugin);
         // PvP bloqueado dentro de una ciudad En recuperación (paso 5.5).
-        server.getPluginManager().registerEvents(new PvpBlockListener(cities, services.get(TerritoryService.class),
-                messages), plugin);
+        TerritoryService territories = services.get(TerritoryService.class);
+        server.getPluginManager().registerEvents(new PvpBlockListener(cities, territories, messages), plugin);
+
+        // Comandos (paso 5.7): /cc siege y /cc golems.
+        CommandRegistry commands = services.get(CommandRegistry.class);
+        commands.register(new SiegeCommand(sieges, cities, territories, messages));
+        commands.register(new GolemCommand(golems, cities, sieges, services.get(AuditLog.class), messages));
 
         // Primero se borran los duplicados ya cargados; después se crean los que falten.
         golems.scanLoaded();

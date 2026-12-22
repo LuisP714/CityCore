@@ -1,6 +1,7 @@
 package com.mineglicht.citycore.security.internal.siege;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
@@ -42,6 +43,15 @@ import com.mineglicht.citycore.security.internal.golem.GolemFactory;
  *   restauradas.
  */
 public class SiegeManager implements SiegeService, Listener {
+
+    /** En qué fase del ciclo del asedio está una ciudad (para /cc siege). */
+    public enum Phase {
+        NONE, SIEGE, VULNERABLE, RECOVERING
+    }
+
+    /** Fase y tiempo que le queda a su temporizador (vacío en NONE). */
+    public record Status(Phase phase, Optional<Duration> remaining) {
+    }
 
     /** Aviso a todo el servidor (jugadores conectados y consola) con una clave de messages.yml. */
     public interface Broadcast {
@@ -90,6 +100,20 @@ public class SiegeManager implements SiegeService, Listener {
     @Override
     public boolean isUnderSiege(UUID cityId) {
         return machine.isUnderSiege(cityId);
+    }
+
+    /** Fase del ciclo del asedio de una ciudad y el tiempo que le queda (paso 5.7). */
+    public Status status(UUID cityId) {
+        if (machine.isUnderSiege(cityId)) {
+            return new Status(Phase.SIEGE, timers.remaining(timerId(cityId)));
+        }
+        if (vulnerability.isVulnerable(cityId)) {
+            return new Status(Phase.VULNERABLE, vulnerability.remaining(cityId));
+        }
+        if (recovery.isRecovering(cityId)) {
+            return new Status(Phase.RECOVERING, recovery.remaining(cityId));
+        }
+        return new Status(Phase.NONE, Optional.empty());
     }
 
     /** Golpe que cuenta (del AttackListener): si la ciudad estaba Activa, empieza el asedio. */

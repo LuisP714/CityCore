@@ -1,6 +1,7 @@
 package com.mineglicht.citycore.security.internal;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.ToIntFunction;
 import java.util.logging.Logger;
@@ -66,6 +67,11 @@ public class RecoveryService {
     /** true si la ciudad tiene el cooldown corriendo. */
     public boolean isRecovering(UUID cityId) {
         return timers.isRunning(timerId(cityId));
+    }
+
+    /** Tiempo que le queda al cooldown (para /cc siege). */
+    public Optional<Duration> remaining(UUID cityId) {
+        return timers.remaining(timerId(cityId));
     }
 
     /** Detiene el cooldown sin cambiar el estado (paso 5.6: un administrador manda, o se elimina la ciudad). */

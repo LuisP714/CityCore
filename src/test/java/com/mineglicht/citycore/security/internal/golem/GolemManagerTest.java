@@ -89,6 +89,23 @@ class GolemManagerTest {
     }
 
     @Test
+    void alRecolocarElPrincipalVaAlCentroYLosSecundariosEnCirculo() {
+        var homes = GolemManager.layout(100, 200, List.of(1, 2), 6);
+
+        assertEquals(new GolemFactory.Point(100, 200), homes.get(GolemFactory.MAIN_SLOT));
+        assertEquals(106, homes.get(1).x(), 1e-9); // este
+        assertEquals(94, homes.get(2).x(), 1e-9);  // oeste
+        assertEquals(3, homes.size());
+    }
+
+    @Test
+    void alRecolocarSeRespetanLosNumerosQueHay() {
+        var homes = GolemManager.layout(0, 0, List.of(1, 2, 3, 4), 6);
+
+        assertEquals(Set.of(0, 1, 2, 3, 4), homes.keySet()); // también los que sobran si bajó secondary-count
+    }
+
+    @Test
     void seGuardaYSeVuelveACargar() {
         UUID entity = UUID.randomUUID();
         golems.set(row(LUGO, 0, entity));

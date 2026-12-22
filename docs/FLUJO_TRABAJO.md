@@ -12,7 +12,7 @@ Reemplaza al flujo anterior "SYS-01 a SYS-04" (16-12-2026). Lucho (LuisP714) ade
 | 2.3–2.5 Ciudades | Modelo, `CityStateMachine`, `CityService`, territorio rectangular, `TerritoryService.getCityAt`, expansión con reversión, borde con partículas, `messages.yml` | Lucho | Hecho y probado en el servidor |
 | 3 JP | Saldo, requisitos y costes, obtención, antiexploit | Lucho | Hecho |
 | **4 Ciudadanía** | SYS-02 | **Mardaks** | Hecho (PR #5 y #6 unidos en `develop`; falta probar en el servidor) |
-| **5 Seguridad** | SYS-04 | **Mardaks** | En curso (5.1 a 5.6 hechos, rama `feature/security`) |
+| **5 Seguridad** | SYS-04 | **Mardaks** | Hecho (rama `feature/security`; falta probar en el servidor) |
 
 Nombres reales frente al flujo anterior: `CitizenshipLookup` → `CitizenLookup`; `CityDataOwner` → `CityDataParticipant`; `NoopResidenceAdapter` → `PendingResidenceAdapter`; el territorio está en `TerritoryService`, aparte de `CityService`.
 
@@ -75,6 +75,7 @@ security/
 └── internal/
     ├── golem/ GolemManager, GolemFactory, GolemRepository
     ├── siege/ SiegeManager, SiegeStateMachine, AttackListener
+    ├── commands/ SiegeCommand, GolemCommand
     ├── VulnerabilityService
     ├── RecoveryService
     └── PvpBlockListener
@@ -88,7 +89,7 @@ Subpasos, uno por vez y cada uno compilando con `mvn -q package`:
 - [x] **5.4 Asedio.** *(Hecho. `SiegeStateMachine` garantiza un solo final; secundarios muertos esperan al final del asedio; avisos a todo el servidor. Provisional hasta el 5.5: al terminar, directamente En recuperación.)* `SiegeStateMachine` + `SiegeManager`: primer golpe → `setState(EN_GUERRA, SYSTEM)` + temporizador `siege.attack-timer` + `SiegeStarted`. Muere el principal antes de tiempo → ganan atacantes; vence el temporizador con el principal vivo → ganan defensores. `SiegeEnded(result)`.
 - [x] **5.5 Vulnerabilidad y recuperación.** *(Hecho. La ciudad sigue En guerra durante la vulnerabilidad; recuperación persistente; no se pisa un cambio de estado del admin; PvP bloqueado si la víctima o el atacante están dentro. Ver la especificación, "Vulnerabilidad y recuperación (paso 5.5)".)* Ganan atacantes → `VulnerabilityService`: `setProtection(cityId, false)` durante `siege.vulnerability`; al terminar, reaparece el principal y `setProtection(true)`. Después (o directamente si ganan defensores) → En recuperación + `RecoveryService` con el cooldown según quién ganó → Activa. `PvpBlockListener`: PvP bloqueado dentro de una ciudad En recuperación.
 - [x] **5.6 Cancelaciones.** *(Hecho. Al reiniciar, la ciudad En guerra vuelve a Activa: una línea nueva en `CityStateMachine` de Lucho (avisarle). Al arrancar, todas las ciudades recuperan la protección; En recuperación sin temporizador → Activa. También se cancela al eliminar la ciudad.)* Un admin pone Inactiva o Bloqueada (`CityStateChanged` con causa `ADMIN`) → cancelar asedio, detener temporizadores, restaurar protección y defensas, `SiegeCancelled`, sin vencedor. Reinicio del servidor durante un asedio → lo mismo al arrancar.
-- [ ] **5.7 Comandos y pruebas.** Subcomandos de consulta/administración de asedio si hacen falta (proponerlos antes); tests unitarios de `SiegeStateMachine` y de los temporizadores en `src/test/java`; actualizar la sección "Estado" de `CLAUDE.md` y las decisiones en la especificación.
+- [x] **5.7 Comandos y pruebas.** *(Hecho: `/cc siege [ciudad]` (todos) y `/cc golems <ciudad> [move | respawn]` (admin), rechazados durante el asedio y la vulnerabilidad. Tests de `SiegeStateMachine`, temporizadores, cancelaciones, estado por fase, colocación de Gólems y formato del tiempo. Ver la especificación, "Comandos (paso 5.7)".)* Subcomandos de consulta/administración de asedio si hacen falta (proponerlos antes); tests unitarios de `SiegeStateMachine` y de los temporizadores en `src/test/java`; actualizar la sección "Estado" de `CLAUDE.md` y las decisiones en la especificación.
 
 **Listo cuando:** en el servidor de pruebas un jugador ataca un Gólem, la ciudad pasa a En guerra, se resuelven los dos finales (gana atacante / gana defensor) con sus temporizadores, la protección de Residence se apaga y se restaura, la ciudad vuelve a Activa, y poner Inactiva o reiniciar cancela el asedio sin vencedor.
 

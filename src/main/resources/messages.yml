@@ -70,6 +70,8 @@ help:
     border: "Muestra con partículas el borde de una ciudad"
     jp: "Muestra tu saldo de JP"
     citizen: "Consulta, asigna o quita la ciudad de un jugador"
+    siege: "Estado del asedio de una ciudad"
+    golems: "Lista, recoloca o repone los Gólems de una ciudad"
 
 # /cc reload: <file> (config.yml o messages.yml), <error>
 reload:
@@ -342,6 +344,35 @@ siege:
     ended: "<prefix><green><gold><city></gold> termina su recuperación y vuelve a estar Activa."
   # Un administrador puso la ciudad Inactiva o Bloqueada durante el asedio o la vulnerabilidad: <city>
   cancelled: "<prefix><yellow>El asedio a <gold><city></gold> se canceló sin vencedor; sus defensas se restauran."
+  # /cc siege [ciudad]
+  status:
+    not-in-city: "<prefix><dark_purple>No estás dentro de ninguna ciudad. Usa <light_purple>/cc siege \\<clave></light_purple>."
+    # <city>, <state>
+    none: "<prefix><aqua><city></aqua><light_purple>: sin asedio (<state>)."
+    # <city>, <time> (m:ss o h:mm:ss)
+    siege: "<prefix><aqua><city></aqua><red>: asedio en curso, quedan <yellow><time></yellow>."
+    vulnerable: "<prefix><aqua><city></aqua><red>: vulnerable (protección desactivada), quedan <yellow><time></yellow>."
+    recovering: "<prefix><aqua><city></aqua><light_purple>: En recuperación (sin PvP ni ataques), quedan <aqua><time></aqua>."
+
+# /cc golems <ciudad> [move | respawn] (administración)
+golems:
+  # <city>
+  none: "<prefix><light_purple><aqua><city></aqua> no tiene Gólems."
+  # <city>, <count>
+  header: "<prefix><light_purple>Gólems de <aqua><city></aqua> (<aqua><count></aqua>):"
+  # Nombre de cada Gólem en la lista; secondary: <slot>
+  main: "Principal"
+  secondary: "Secundario <slot>"
+  # <golem>, <health>, <max>, <position>
+  alive: "<dark_gray>  » </dark_gray><aqua><golem></aqua><dark_gray> — </dark_gray><green>vivo <health>/<max></green><dark_gray> — <position>"
+  # <golem>, <position>
+  unloaded: "<dark_gray>  » </dark_gray><aqua><golem></aqua><dark_gray> — </dark_gray><yellow>en un chunk sin cargar</yellow><dark_gray> — <position>"
+  dead: "<dark_gray>  » </dark_gray><aqua><golem></aqua><dark_gray> — </dark_gray><red>esperando para reaparecer</red><dark_gray> — <position>"
+  # <city>
+  busy: "<prefix><dark_purple><light_purple><city></light_purple> tiene un asedio o una vulnerabilidad en curso: no se pueden mover ni reponer sus Gólems."
+  # <city>, <count>
+  moved: "<prefix><light_purple>Gólems de <aqua><city></aqua> recolocados alrededor de tu posición (<aqua><count></aqua>)."
+  respawned: "<prefix><light_purple>Gólems de <aqua><city></aqua>: <aqua><count></aqua> repuestos y los vivos curados."
 
 # PvP (SYS-04)
 pvp:

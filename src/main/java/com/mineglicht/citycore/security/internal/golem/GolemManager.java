@@ -255,6 +255,121 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
         }
     }
 
+    // ---------------------------------------------------------------- comandos de administración (paso 5.7)
+
+    /** Estado de un Gólem para /cc golems. */
+    public enum GolemState {
+        /** Vivo y en un chunk cargado. */
+        ALIVE,
+        /** Tiene entidad, pero su chunk no está cargado (no se puede ver su vida). */
+        UNLOADED,
+        /** Muerto o sin entidad: esperando para reaparecer. */
+        DEAD
+    }
+
+    /** Una línea de /cc golems. La vida solo tiene sentido en ALIVE. */
+    public record GolemInfo(int slot, GolemState state, double health, double maxHealth, CityLocation home) {
+    }
+
+    /** Los Gólems de una ciudad, por número (0 = principal). */
+    public List<GolemInfo> describe(UUID cityId) {
+        List<GolemInfo> result = new ArrayList<>();
+        for (int slot : slotsOf(cityId)) {
+            Row row = golems.get(new Key(cityId, slot));
+            Entity entity = row.entityId() == null ? null : server.getEntity(row.entityId());
+            if (entity instanceof LivingEntity living && living.isValid()) {
+                AttributeInstance maxHealth = living.getAttribute(Attribute.MAX_HEALTH);
+                result.add(new GolemInfo(slot, GolemState.ALIVE, living.getHealth(),
+                        maxHealth == null ? living.getHealth() : maxHealth.getValue(), row.home()));
+            } else {
+                result.add(new GolemInfo(slot, row.entityId() == null ? GolemState.DEAD : GolemState.UNLOADED,
+                        0, 0, row.home()));
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Sitios nuevos al recolocar: el principal en el centro y los secundarios repartidos
+     * en círculo, en orden de número.
+     */
+    static Map<Integer, GolemFactory.Point> layout(double centerX, double centerZ, List<Integer> secondarySlots,
+                                                   double radius) {
+        Map<Integer, GolemFactory.Point> homes = new HashMap<>();
+        homes.put(GolemFactory.MAIN_SLOT, new GolemFactory.Point(centerX, centerZ));
+        List<GolemFactory.Point> ring = GolemFactory.ring(centerX, centerZ, secondarySlots.size(), radius);
+        for (int i = 0; i < secondarySlots.size(); i++) {
+            homes.put(secondarySlots.get(i), ring.get(i));
+        }
+        return homes;
+    }
+
+    /**
+     * Recoloca los Gólems de una ciudad: el principal en {@code center} y los secundarios
+     * en círculo alrededor (sobre el suelo). Los vivos y cargados se teletransportan; los
+     * de chunks sin cargar vuelven con la correa cuando se carguen; los muertos y los que
+     * falten aparecen en su sitio nuevo.
+     *
+     * @return cuántos Gólems tiene ahora la ciudad
+     */
+    public int move(City city, Location center) {
+        World world = center.getWorld();
+        Set<Integer> slots = new TreeSet<>(slotsOf(city.id()));
+        slots.addAll(missingSlots(slots, secondaryCount.getAsInt()));
+        List<Integer> secondaries = slots.stream().filter(slot -> slot != GolemFactory.MAIN_SLOT).toList();
+        Map<Integer, GolemFactory.Point> homes = layout(center.getX(), center.getZ(), secondaries,
+                secondaryRadius.getAsDouble());
+        for (int slot : slots) {
+            GolemFactory.Point point = homes.get(slot);
+            CityLocation home;
+            if (slot == GolemFactory.MAIN_SLOT) {
+                home = new CityLocation(world.getName(), center.getX(), center.getY(), center.getZ(), 0, 0);
+            } else {
+                int bx = (int) Math.floor(point.x());
+                int bz = (int) Math.floor(point.z());
+                home = new CityLocation(world.getName(), bx + 0.5, world.getHighestBlockYAt(bx, bz) + 1, bz + 0.5, 0, 0);
+            }
+            Row old = golems.get(new Key(city.id(), slot));
+            Row moved = new Row(city.id(), slot, old == null ? null : old.entityId(), home);
+            Entity entity = moved.entityId() == null ? null : server.getEntity(moved.entityId());
+            if (entity != null && entity.isValid()) {
+                set(moved);
+                entity.teleport(toLocation(world, home));
+            } else if (moved.entityId() != null) {
+                set(moved); // en un chunk sin cargar: la correa lo traerá al cargarse
+            } else {
+                spawnAt(moved, city.name());
+            }
+        }
+        logger.info("Gólems de " + city.name() + " recolocados en " + world.getName() + " "
+                + Math.round(center.getX()) + ", " + Math.round(center.getY()) + ", " + Math.round(center.getZ()) + ".");
+        return slots.size();
+    }
+
+    /**
+     * Repone ya los Gólems que falten (cargando su chunk si hace falta) y cura a los vivos.
+     * Si uno "perdido" estaba en realidad en un chunk sin cargar, al cargarse se borra
+     * como duplicado (checkLoaded).
+     *
+     * @return cuántos se crearon
+     */
+    public int respawnNow(City city) {
+        int before = count(city.id());
+        int created = 0;
+        for (int slot : slotsOf(city.id())) {
+            Row row = golems.get(new Key(city.id(), slot));
+            Entity entity = row.entityId() == null ? null : server.getEntity(row.entityId());
+            if (entity == null || !entity.isValid()) {
+                spawnAt(row, city.name());
+                created++;
+            }
+        }
+        ensureGolems(city); // los números que falten del todo
+        created += count(city.id()) - before;
+        healAll(city.id());
+        return created;
+    }
+
     /** Al arrancar: revisa los Gólems de los chunks que ya están cargados. */
     public void scanLoaded() {
         for (World world : server.getWorlds()) {
