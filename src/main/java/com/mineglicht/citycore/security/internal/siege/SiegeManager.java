@@ -8,13 +8,18 @@ import java.util.logging.Logger;
 
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
 
 import com.mineglicht.citycore.cities.api.City;
 import com.mineglicht.citycore.cities.api.CityService;
 import com.mineglicht.citycore.cities.api.CityState;
 import com.mineglicht.citycore.cities.api.StateChange;
+import com.mineglicht.citycore.cities.api.events.CityStateChanged;
 import com.mineglicht.citycore.core.timer.PersistentTimerService;
 import com.mineglicht.citycore.security.api.SiegeService;
+import com.mineglicht.citycore.security.api.events.SiegeCancelled;
 import com.mineglicht.citycore.security.api.events.SiegeEnded;
 import com.mineglicht.citycore.security.api.events.SiegeStarted;
 import com.mineglicht.citycore.security.internal.RecoveryService;
@@ -32,8 +37,11 @@ import com.mineglicht.citycore.security.internal.golem.GolemFactory;
  *   (RecoveryService).
  * - Mientras dura el asedio los Gólems muertos no reaparecen; el principal tampoco
  *   mientras dura la vulnerabilidad.
+ * - Cancelaciones (paso 5.6): un administrador pone la ciudad Inactiva o Bloqueada, se
+ *   elimina, o se reinicia el servidor: sin vencedor, temporizadores detenidos y defensas
+ *   restauradas.
  */
-public class SiegeManager implements SiegeService {
+public class SiegeManager implements SiegeService, Listener {
 
     /** Aviso a todo el servidor (jugadores conectados y consola) con una clave de messages.yml. */
     public interface Broadcast {
@@ -44,6 +52,11 @@ public class SiegeManager implements SiegeService {
     static final String TIMER_TYPE = "siege-attack";
     private static final String TIMER_PREFIX = "siege:";
 
+    /** Motivos de SiegeCancelled. */
+    public static final String REASON_ADMIN = "admin";
+    public static final String REASON_RESTART = "reinicio";
+    public static final String REASON_DELETED = "ciudad eliminada";
+
     private final SiegeStateMachine machine = new SiegeStateMachine();
     private final CityService cities;
     private final PersistentTimerService timers;
@@ -53,11 +66,15 @@ public class SiegeManager implements SiegeService {
     private final Consumer<Event> events;
     private final Logger logger;
     private final IntSupplier attackSeconds;
+    private final Consumer<UUID> healGolems;
 
-    /** @param attackSeconds duración del temporizador de ataque (siege.attack-timer), leída en cada asedio */
+    /**
+     * @param attackSeconds duración del temporizador de ataque (siege.attack-timer), leída en cada asedio
+     * @param healGolems    cura a los Gólems vivos de una ciudad (al restaurar sus defensas)
+     */
     public SiegeManager(CityService cities, PersistentTimerService timers, VulnerabilityService vulnerability,
                         RecoveryService recovery, Broadcast broadcast, Consumer<Event> events, Logger logger,
-                        IntSupplier attackSeconds) {
+                        IntSupplier attackSeconds, Consumer<UUID> healGolems) {
         this.cities = cities;
         this.timers = timers;
         this.vulnerability = vulnerability;
@@ -66,6 +83,7 @@ public class SiegeManager implements SiegeService {
         this.events = events;
         this.logger = logger;
         this.attackSeconds = attackSeconds;
+        this.healGolems = healGolems;
         timers.registerHandler(TIMER_TYPE, this::onAttackTimerExpired);
     }
 
@@ -81,8 +99,8 @@ public class SiegeManager implements SiegeService {
         }
     }
 
-    /** Empieza el asedio de una ciudad Activa. */
-    void start(UUID cityId, String cityName, UUID attackerId, String attackerName) {
+    /** Empieza el asedio de una ciudad Activa (público también para las pruebas). */
+    public void start(UUID cityId, String cityName, UUID attackerId, String attackerName) {
         if (machine.isUnderSiege(cityId)) {
             return;
         }
@@ -143,6 +161,79 @@ public class SiegeManager implements SiegeService {
         }
         events.accept(new SiegeEnded(cityId, result));
         logger.info("Asedio a " + name + " terminado: " + result + ".");
+    }
+
+    // ---------------------------------------------------------------- cancelaciones (paso 5.6)
+
+    /** Un administrador pone la ciudad Inactiva o Bloqueada: se cancela lo que tenga en curso. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onStateChanged(CityStateChanged event) {
+        CityState state = event.getNewState();
+        if (event.getCause() == StateChange.Cause.ADMIN
+                && (state == CityState.INACTIVE || state == CityState.BLOCKED)) {
+            cancel(event.getCityId(), REASON_ADMIN, true, true);
+        }
+    }
+
+    /**
+     * Cancela sin vencedor el asedio, la vulnerabilidad y la recuperación de una ciudad.
+     * No cambia el estado (eso lo hizo quien canceló). Si había asedio o vulnerabilidad, se
+     * restauran las defensas: protección de Residence y Gólems curados (los muertos ya
+     * reaparecen solos). SiegeCancelled solo si había un asedio sin resolver: en la
+     * vulnerabilidad ya hubo vencedor (SiegeEnded).
+     *
+     * @param restoreProtection false si la región ya no existe (ciudad eliminada)
+     * @param announce          avisar a todo el servidor
+     * @return true si había asedio o vulnerabilidad
+     */
+    public boolean cancel(UUID cityId, String reason, boolean restoreProtection, boolean announce) {
+        boolean siege = machine.cancel(cityId).isPresent();
+        if (siege) {
+            timers.cancel(timerId(cityId));
+        }
+        boolean vulnerable = vulnerability.cancel(cityId, restoreProtection);
+        recovery.cancel(cityId);
+        if (!siege && !vulnerable) {
+            return false;
+        }
+        healGolems.accept(cityId);
+        String name = cities.getCity(cityId).map(City::name).orElse(cityId.toString());
+        if (announce) {
+            broadcast.send("siege.cancelled", "city", name);
+        }
+        if (siege) {
+            events.accept(new SiegeCancelled(cityId, reason));
+        }
+        logger.info("Asedio a " + name + " cancelado sin vencedor (" + reason + ").");
+        return true;
+    }
+
+    /**
+     * Al arrancar: ningún asedio ni vulnerabilidad sobrevive a un reinicio.
+     * - Todas las ciudades recuperan la protección de Residence.
+     * - Una ciudad En guerra pasa a Activa, sin vencedor (SiegeCancelled "reinicio").
+     * - Una ciudad En recuperación sin temporizador pasa a Activa (no se sabe cuánto le quedaba).
+     */
+    public void recoverAfterRestart() {
+        for (City city : cities.getCities()) {
+            if (city.pendingDeletion()) {
+                continue; // la termina de eliminar SYS-01
+            }
+            vulnerability.ensureProtected(city.id());
+            if (city.state() == CityState.AT_WAR) {
+                if (cities.setState(city.id(), CityState.ACTIVE, StateChange.Cause.SYSTEM)
+                        == StateChange.Result.CHANGED) {
+                    healGolems.accept(city.id());
+                    events.accept(new SiegeCancelled(city.id(), REASON_RESTART));
+                    logger.info(city.name() + " estaba En guerra al reiniciar: asedio cancelado sin vencedor, vuelve a Activa.");
+                }
+            } else if (city.state() == CityState.RECOVERING && !recovery.isRecovering(city.id())) {
+                if (cities.setState(city.id(), CityState.ACTIVE, StateChange.Cause.SYSTEM)
+                        == StateChange.Result.CHANGED) {
+                    logger.info(city.name() + " estaba En recuperación sin temporizador: vuelve a Activa.");
+                }
+            }
+        }
     }
 
     private static String timerId(UUID cityId) {

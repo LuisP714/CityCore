@@ -68,6 +68,11 @@ public class RecoveryService {
         return timers.isRunning(timerId(cityId));
     }
 
+    /** Detiene el cooldown sin cambiar el estado (paso 5.6: un administrador manda, o se elimina la ciudad). */
+    public boolean cancel(UUID cityId) {
+        return timers.cancel(timerId(cityId));
+    }
+
     private void onExpired(String timerId) {
         UUID cityId;
         try {

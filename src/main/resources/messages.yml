@@ -340,6 +340,8 @@ siege:
   recovery:
     # <city>
     ended: "<prefix><green><gold><city></gold> termina su recuperación y vuelve a estar Activa."
+  # Un administrador puso la ciudad Inactiva o Bloqueada durante el asedio o la vulnerabilidad: <city>
+  cancelled: "<prefix><yellow>El asedio a <gold><city></gold> se canceló sin vencedor; sus defensas se restauran."
 
 # PvP (SYS-04)
 pvp:

@@ -66,8 +66,8 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 
 | Estado | Entra desde | Sale a |
 | --- | --- | --- |
-| Activa | Creación, En recuperación | En guerra, Inactiva, Bloqueada |
-| En guerra | Activa (SYS-04 notifica el ataque) | En recuperación, al terminar el asedio gane quien gane |
+| Activa | Creación, En recuperación, En guerra (asedio cancelado al reiniciar) | En guerra, Inactiva, Bloqueada |
+| En guerra | Activa (SYS-04 notifica el ataque) | En recuperación, al terminar el asedio gane quien gane; Activa si el asedio se cancela sin vencedor por un reinicio (paso 5.6) |
 | En recuperación | En guerra | Activa, al terminar el cooldown |
 | Inactiva / Bloqueada | Cualquier estado, por un administrador | Activa (por defecto), Inactiva o Bloqueada, según elija el administrador. Tienen prioridad y cancelan el asedio activo |
 
@@ -76,7 +76,7 @@ En recuperación: la ciudad no puede ser atacada y el PvP dentro de ella queda b
 Reglas de los cambios de estado:
 - Un administrador puede poner Inactiva o Bloqueada desde cualquier estado. Si hay asedio, SYS-04 lo cancela al recibir `CityStateChanged`: sin vencedor y con los temporizadores detenidos.
 - Desde Inactiva o Bloqueada, un administrador solo puede pasar a Activa, Inactiva o Bloqueada.
-- En guerra y En recuperación solo las pone SYS-04 (Activa → En guerra → En recuperación → Activa); un administrador nunca, porque no habría asedio ni temporizador detrás.
+- En guerra y En recuperación solo las pone SYS-04 (Activa → En guerra → En recuperación → Activa); un administrador nunca, porque no habría asedio ni temporizador detrás. SYS-04 también puede pasar de En guerra a Activa cuando un reinicio cancela el asedio sin vencedor (paso 5.6; cambio de una línea en `CityStateMachine`).
 - Para detener un asedio a mano se pone la ciudad Inactiva y después Activa.
 - En Alpha, Inactiva y Bloqueada se comportan igual (no pueden ser atacadas, expandirse ni recibir ciudadanos nuevos); solo cambia el significado: Inactiva es una pausa temporal y Bloqueada una restricción o sanción.
 - Poner el estado que la ciudad ya tiene no cambia nada.
@@ -302,7 +302,7 @@ Reglas de los cambios de estado:
 - Vence el temporizador con el principal vivo: ganan los defensores (`SiegeEnded(DEFENDERS_WIN)`, aviso `siege.ended.defenders-win`).
 - Mientras dura el asedio, los Gólems muertos (secundarios) no reaparecen; reaparecen cuando el asedio termina.
 - Al terminar: si ganan los atacantes, vulnerabilidad; si ganan los defensores, recuperación (paso 5.5).
-- Pendiente hasta el paso 5.6: cambio de estado por un administrador o reinicio durante un asedio o una vulnerabilidad.
+- Cambio de estado por un administrador o reinicio durante un asedio o una vulnerabilidad: paso 5.6.
 
 ### Vulnerabilidad y recuperación (paso 5.5)
 
@@ -310,7 +310,21 @@ Reglas de los cambios de estado:
 - Al terminar la vulnerabilidad: `setProtection(cityId, true)`, el principal vuelve a reaparecer en su sitio, aviso `siege.vulnerability.ended` y empieza la recuperación con `siege.cooldown-attackers-win`. Si Residence falla al apagar o restaurar, se avisa en la consola y el ciclo sigue.
 - Ganan los defensores → `RecoveryService` directamente, con `siege.cooldown-defenders-win`. La protección no se toca.
 - Recuperación: `setState(RECOVERING, SYSTEM)` y temporizador persistente (`recovery:<ciudad>`, tipo `siege-recovery`): sobrevive a un reinicio con el tiempo que le quedaba. Al vencer, si la ciudad sigue En recuperación pasa a Activa (aviso `siege.recovery.ended`) y se puede atacar de nuevo; si un administrador cambió el estado mientras tanto, no se fuerza Activa.
-- El temporizador de vulnerabilidad no es persistente (es parte del asedio, que se cancela al reiniciar; restaurar las defensas en ese caso es del paso 5.6).
+- El temporizador de vulnerabilidad no es persistente (es parte del asedio, que se cancela al reiniciar; ver el paso 5.6).
+
+### Cancelaciones (paso 5.6)
+
+- Un administrador pone la ciudad Inactiva o Bloqueada (`CityStateChanged` con causa `ADMIN`), que tienen prioridad:
+  - Asedio en curso: se cancela sin vencedor, se detiene el temporizador de ataque, `SiegeCancelled(ciudad, "admin")` y aviso a todo el servidor (`siege.cancelled`).
+  - Vulnerabilidad: se detiene y se restaura la protección de Residence, con el mismo aviso. Sin `SiegeCancelled`: ese asedio ya terminó con vencedor (`SiegeEnded`).
+  - Recuperación: se detiene su temporizador, sin aviso; el estado lo decide el administrador.
+  - Defensas restauradas: los Gólems muertos reaparecen (ya nada los retiene) y los vivos se curan del todo.
+- Eliminación de una ciudad: `GolemDataParticipant` cancela primero el asedio, la vulnerabilidad o la recuperación (`SiegeCancelled(ciudad, "ciudad eliminada")` si había asedio), sin aviso y sin restaurar la protección (la región ya la borró el participante de Residence).
+- Reinicio del servidor: ningún asedio ni vulnerabilidad sobrevive. Al arrancar:
+  - Todas las ciudades (salvo las que están en eliminación) recuperan la protección de Residence (`setProtection(true)`). Ojo: esto sobrescribe en cada arranque los flags de `residence.protection-flags` que un administrador hubiera abierto a mano en una región de ciudad.
+  - Una ciudad En guerra pasa a Activa (`setState(ACTIVE, SYSTEM)`), sin vencedor: `SiegeCancelled(ciudad, "reinicio")`, aviso en la consola y Gólems curados.
+  - Una ciudad En recuperación sin temporizador pasa a Activa (no se sabe cuánto le quedaba). Con temporizador, sigue con el tiempo que le quedaba.
+- Al apagar el plugin también se restaura la protección de las ciudades vulnerables (primera red de seguridad; si el servidor se cae, lo arregla el arranque).
 - PvP (`PvpBlockListener`, R13): se cancela el daño entre jugadores (golpe, flecha, poción...; el responsable sale del `DamageSource`) si la víctima o el atacante están dentro del territorio de una ciudad En recuperación, con aviso `pvp.recovering` en la action bar del atacante. Hacerse daño a uno mismo no cuenta. Fuera de la recuperación no se toca el PvP (reglas del servidor y de Residence).
 
 ## Contratos entre módulos

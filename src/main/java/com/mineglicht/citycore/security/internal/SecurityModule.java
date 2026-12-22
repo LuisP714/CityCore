@@ -54,6 +54,8 @@ public class SecurityModule implements CityModule {
     private final Plugin plugin;
     private final Consumer<Event> events;
     private BukkitTask golemTask;
+    /** Al apagar se restaura la protección de las ciudades vulnerables. */
+    private VulnerabilityService vulnerability;
 
     /**
      * @param plugin para registrar los listeners y la tarea de los Gólems
@@ -105,12 +107,6 @@ public class SecurityModule implements CityModule {
         golems.load(rows);
         services.get(AsyncSaver.class).register(ID, golems);
         server.getPluginManager().registerEvents(golems, plugin);
-        services.get(CityDataRegistry.class).register(new GolemDataParticipant(golems, entityId -> {
-            Entity entity = server.getEntity(entityId);
-            if (entity != null) {
-                entity.remove();
-            }
-        }));
 
         // Asedio (paso 5.4): el primer golpe lo empieza, la muerte del principal o el temporizador lo terminan.
         // Después (paso 5.5): vulnerabilidad si ganan los atacantes, y recuperación hasta volver a Activa.
@@ -129,10 +125,24 @@ public class SecurityModule implements CityModule {
         VulnerabilityService vulnerability = new VulnerabilityService(cities, services.get(ResidenceAdapter.class),
                 timers, recovery, broadcast, logger, () -> duration(config, "siege.vulnerability"));
         SiegeManager sieges = new SiegeManager(cities, timers, vulnerability, recovery, broadcast, events, logger,
-                () -> duration(config, "siege.attack-timer"));
+                () -> duration(config, "siege.attack-timer"), golems::healAll);
         services.register(SiegeService.class, sieges);
         golems.setDeathListener(sieges::onGolemDeath);
         golems.setRespawnHold(sieges::holdsRespawn);
+        // Cancelaciones (paso 5.6): un administrador pone Inactiva o Bloqueada.
+        server.getPluginManager().registerEvents(sieges, plugin);
+        this.vulnerability = vulnerability;
+
+        // Eliminación de una ciudad: se cancela lo que tenga en curso y se borran sus Gólems.
+        services.get(CityDataRegistry.class).register(new GolemDataParticipant(golems, entityId -> {
+            Entity entity = server.getEntity(entityId);
+            if (entity != null) {
+                entity.remove();
+            }
+        }, cityId -> sieges.cancel(cityId, SiegeManager.REASON_DELETED, false, false)));
+
+        // Reinicio (paso 5.6): ningún asedio ni vulnerabilidad sobrevive; las ciudades En guerra vuelven a Activa.
+        sieges.recoverAfterRestart();
 
         // Detección del ataque (paso 5.3): los golpes que cuentan van al asedio.
         server.getPluginManager().registerEvents(new AttackListener(golems, cities, sieges, messages,
@@ -157,6 +167,10 @@ public class SecurityModule implements CityModule {
         // Los Gólems se quedan en el mundo: se guardan con su chunk.
         if (golemTask != null) {
             golemTask.cancel();
+        }
+        // Primera red de seguridad: ninguna región se queda sin protección al apagar (el arranque lo repite).
+        if (vulnerability != null) {
+            vulnerability.restoreAll();
         }
     }
 

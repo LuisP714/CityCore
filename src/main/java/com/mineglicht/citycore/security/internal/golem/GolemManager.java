@@ -19,6 +19,8 @@ import java.util.logging.Logger;
 import org.bukkit.Location;
 import org.bukkit.Server;
 import org.bukkit.World;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -231,6 +233,24 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
             if (warned.add(row.key())) {
                 logger.warning("No se pudo crear el Gólem " + row.slot() + " de " + cityName + " en "
                         + row.home().describe() + " (¿otro plugin impide que aparezcan criaturas ahí?).");
+            }
+        }
+    }
+
+    /**
+     * Cura del todo a los Gólems vivos y cargados de una ciudad (al restaurar sus defensas,
+     * paso 5.6). Los muertos ya reaparecen solos cuando nada los retiene.
+     */
+    public void healAll(UUID cityId) {
+        for (Row row : golems.values()) {
+            if (!row.cityId().equals(cityId) || row.entityId() == null) {
+                continue;
+            }
+            if (server.getEntity(row.entityId()) instanceof LivingEntity living && living.isValid()) {
+                AttributeInstance maxHealth = living.getAttribute(Attribute.MAX_HEALTH);
+                if (maxHealth != null) {
+                    living.setHealth(maxHealth.getValue());
+                }
             }
         }
     }

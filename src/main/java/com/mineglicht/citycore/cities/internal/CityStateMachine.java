@@ -12,7 +12,8 @@ import com.mineglicht.citycore.cities.api.StateChange;
 /**
  * Transiciones de estado permitidas (especificación, "Reglas de los cambios de estado").
  *
- * - SYSTEM (SYS-04): solo el ciclo de guerra, Activa → En guerra → En recuperación → Activa.
+ * - SYSTEM (SYS-04): solo el ciclo de guerra, Activa → En guerra → En recuperación → Activa,
+ *   y En guerra → Activa si el asedio se cancela sin vencedor (reinicio del servidor, paso 5.6).
  * - ADMIN: Inactiva o Bloqueada desde cualquier estado; desde Inactiva o Bloqueada,
  *   a Activa, Inactiva o Bloqueada. Nunca a En guerra ni En recuperación.
  */
@@ -29,6 +30,8 @@ public final class CityStateMachine {
         return switch (cause) {
             case SYSTEM -> (from == ACTIVE && to == AT_WAR)
                     || (from == AT_WAR && to == RECOVERING)
+                    || (from == AT_WAR && to == ACTIVE) // asedio cancelado sin vencedor
+
                     || (from == RECOVERING && to == ACTIVE);
             case ADMIN -> isAdministrative(to)
                     || (to == ACTIVE && isAdministrative(from));

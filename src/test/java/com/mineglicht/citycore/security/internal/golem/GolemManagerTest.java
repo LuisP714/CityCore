@@ -123,7 +123,7 @@ class GolemManagerTest {
         saver.saveNow().join();
 
         List<UUID> removed = new ArrayList<>();
-        GolemDataParticipant participant = new GolemDataParticipant(golems, removed::add);
+        GolemDataParticipant participant = new GolemDataParticipant(golems, removed::add, cityId -> { });
         assertFalse(participant.verify(LUGO).join());
         participant.deleteCityData(LUGO).join();
 
