@@ -216,3 +216,21 @@ siege:
   # Recuperación (cooldown) según quién gane el asedio, en segundos.
   cooldown-defenders-win: 3600 # PROVISIONAL
   cooldown-attackers-win: 7200 # PROVISIONAL
+
+security:
+  golems:
+    # Tipo de entidad del Gólem principal y de los secundarios (una criatura viva de Minecraft).
+    # IRON_GOLEM por defecto. Otros tipos tienen sus propios comportamientos de vanilla
+    # (por ejemplo, el WARDEN se entierra solo si no detecta nada): probarlos antes.
+    main-entity: IRON_GOLEM
+    secondary-entity: IRON_GOLEM
+    # Vida máxima (en medios corazones: 200 = 100 corazones).
+    main-health: 200             # PROVISIONAL
+    secondary-health: 100        # PROVISIONAL
+    # Gólems secundarios de cada ciudad, repartidos en círculo alrededor del spawn.
+    # Subirlo crea los que falten al reiniciar; bajarlo no borra los que ya existen.
+    secondary-count: 2           # PROVISIONAL
+    # Distancia en bloques del círculo de secundarios al spawn.
+    secondary-radius: 6          # PROVISIONAL
+    # Si un Gólem se aleja más de estos bloques de su sitio, vuelve teletransportado.
+    leash-radius: 16             # PROVISIONAL

@@ -66,8 +66,8 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 
 | Estado | Entra desde | Sale a |
 | --- | --- | --- |
-| Activa | Creación, En recuperación | En guerra, Inactiva, Bloqueada |
-| En guerra | Activa (SYS-04 notifica el ataque) | En recuperación, al terminar el asedio gane quien gane |
+| Activa | Creación, En recuperación, En guerra (asedio cancelado al reiniciar) | En guerra, Inactiva, Bloqueada |
+| En guerra | Activa (SYS-04 notifica el ataque) | En recuperación, al terminar el asedio gane quien gane; Activa si el asedio se cancela sin vencedor por un reinicio (paso 5.6) |
 | En recuperación | En guerra | Activa, al terminar el cooldown |
 | Inactiva / Bloqueada | Cualquier estado, por un administrador | Activa (por defecto), Inactiva o Bloqueada, según elija el administrador. Tienen prioridad y cancelan el asedio activo |
 
@@ -76,7 +76,7 @@ En recuperación: la ciudad no puede ser atacada y el PvP dentro de ella queda b
 Reglas de los cambios de estado:
 - Un administrador puede poner Inactiva o Bloqueada desde cualquier estado. Si hay asedio, SYS-04 lo cancela al recibir `CityStateChanged`: sin vencedor y con los temporizadores detenidos.
 - Desde Inactiva o Bloqueada, un administrador solo puede pasar a Activa, Inactiva o Bloqueada.
-- En guerra y En recuperación solo las pone SYS-04 (Activa → En guerra → En recuperación → Activa); un administrador nunca, porque no habría asedio ni temporizador detrás.
+- En guerra y En recuperación solo las pone SYS-04 (Activa → En guerra → En recuperación → Activa); un administrador nunca, porque no habría asedio ni temporizador detrás. SYS-04 también puede pasar de En guerra a Activa cuando un reinicio cancela el asedio sin vencedor (paso 5.6; cambio de una línea en `CityStateMachine`).
 - Para detener un asedio a mano se pone la ciudad Inactiva y después Activa.
 - En Alpha, Inactiva y Bloqueada se comportan igual (no pueden ser atacadas, expandirse ni recibir ciudadanos nuevos); solo cambia el significado: Inactiva es una pausa temporal y Bloqueada una restricción o sanción.
 - Poner el estado que la ciudad ya tiene no cambia nada.
@@ -261,6 +261,80 @@ Reglas de los cambios de estado:
 - Flujo: primer golpe → En guerra + temporizador de ataque → si ganan los defensores, En recuperación; si ganan los atacantes, muere el Gólem principal, empieza el cronómetro de vulnerabilidad (configurable) y al terminar se restauran las defensas → En recuperación → Activa.
 - Reinicio del servidor durante un asedio (Alpha): se cancela, se restauran defensas y no hay vencedor.
 
+### Módulo y API (paso 5.1)
+
+- Módulo `security`, depende de `cities` y `residence`. Al arrancar comprueba que `siege.attack-timer`, `siege.vulnerability`, `siege.cooldown-defenders-win` y `siege.cooldown-attackers-win` son mayores que 0 (en segundos) y registra `SiegeService` en el `ServiceRegistry`.
+- Los asedios en curso viven solo en memoria (`SiegeManager`): se cancelan al reiniciar, así que no hay tabla de asedios.
+- Eventos (hilo principal): `SiegeStarted` (ciudad y jugador que dio el primer golpe), `SiegeEnded` (ciudad y resultado `ATTACKERS_WIN` o `DEFENDERS_WIN`, enum `SiegeEnded.Result`), `SiegeCancelled` (ciudad y motivo, sin vencedor). La lista de atacantes no va en `SiegeEnded` (decisión del paso 5.2: hasta que existan las recompensas, fuera de Alpha).
+
+### Gólems (paso 5.2)
+
+- Cada ciudad tiene un Gólem principal (número 0) y `security.golems.secondary-count` secundarios (números 1 en adelante). Cada uno lleva en su PDC su ciudad y su número: así se reconoce aunque el servidor se reinicie, sin depender del nombre ni del tipo.
+- Tipo de entidad configurable (`security.golems.main-entity` y `secondary-entity`, por defecto `IRON_GOLEM`): cualquier criatura viva que se pueda crear. Otros tipos traen su comportamiento de vanilla (el Warden se entierra solo si no detecta nada y ataca a todo el mundo, ciudadanos incluidos), así que hay que probarlos antes. Una entidad personalizada de otro plugin (MythicMobs, ModelEngine...) necesitaría un adaptador aparte, como el de Residence.
+- Posición: el principal en el spawn de la ciudad; los secundarios repartidos en círculo a `security.golems.secondary-radius` bloques del spawn, sobre el suelo. Cada Gólem guarda su sitio: si después cambia el spawn, no se mueve.
+- Se crean los que falten al crear la ciudad (`CityCreated`) y al arrancar (ciudades ya existentes, o si se sube `secondary-count`). Bajar la cantidad no borra los que ya existen.
+- Vida máxima: `security.golems.main-health` y `secondary-health`. Al morir no sueltan objetos ni experiencia.
+- Se mueven con la IA de su tipo (el Gólem de hierro se defiende y persigue), con correa: cada segundo, el que esté a más de `security.golems.leash-radius` bloques de su sitio vuelve a él teletransportado. Solo se revisan los chunks cargados; nunca se carga uno para esto.
+- Solo reciben daño de jugadores (también proyectiles y explosiones que provocaron, según el `DamageSource`). Mobs, lava, caídas, ahogarse, etc. se cancelan. `/kill` y caer al vacío sí cuentan, para no dejarlos atascados. Qué daño de jugador inicia un asedio y la invulnerabilidad cuando la ciudad no está Activa son del paso 5.3.
+- Reaparición (decisión 2): el principal reaparece al terminar la vulnerabilidad; un secundario que muere durante un asedio reaparece cuando el asedio termina o se cancela (pasos 5.4 a 5.6). Fuera de un asedio, cualquier Gólem que muera reaparece en su sitio al momento (en el paso 5.2, sin asedios, siempre).
+- Si un Gólem falta aunque su chunk ya cargó sus entidades, se repone. Un Gólem marcado que no es el que apunta su fila (de una ciudad eliminada o un duplicado) se borra cuando se carga su chunk.
+- Fin del asedio para quien sigue golpeando secundarios (decisión 4): al terminar el asedio la ciudad ya no está Activa y sus Gólems son invulnerables a jugadores, así que no tiene efecto.
+- Datos: tabla `security_golems` (`city_id`, `slot`, `entity_id` o NULL si está muerto, `world`, `x`, `y`, `z`; clave `city_id` + `slot`), migración propia del módulo `security`. En memoria; el `AsyncSaver` guarda las filas que cambian.
+- Eliminación de una ciudad: `GolemDataParticipant` quita del mundo sus Gólems cargados y borra sus filas; los de chunks sin cargar se borran al cargarse. `verify` comprueba que la ciudad ya no tiene Gólems.
+
+### Detección del ataque (paso 5.3)
+
+- `AttackListener` decide qué hacer con el daño de un jugador a un Gólem (golpe, proyectil o explosión que provocó; el responsable sale del `DamageSource` de Paper: el tirador de una flecha, quien encendió la TNT; un lobo domesticado o un creeper no cuentan como el jugador):
+  - Ciudadano de la ciudad del Gólem (`CityService.getCityByPlayer`): se cancela y se avisa en la action bar (`golem.own-city`). Vale para el principal y los secundarios, en cualquier estado.
+  - Ciudad en eliminación: invulnerable.
+  - Asedio en curso en esa ciudad (`SiegeService.isUnderSiege`, mientras corre el temporizador de ataque): el golpe cuenta para el asedio.
+  - Ciudad Activa: el golpe inicia un ataque (golpear un secundario también).
+  - Cualquier otro caso (En recuperación, Inactiva, Bloqueada, o En guerra con el asedio ya resuelto, es decir, durante la vulnerabilidad): invulnerable, con aviso `golem.invulnerable` (ciudad y estado).
+- SYS-04 tiene la última palabra sobre el daño de jugadores a sus Gólems: el listener actúa en prioridad `HIGH` y, si el golpe cuenta, lo permite aunque otro plugin (por ejemplo Residence) lo hubiera cancelado. No toca ningún otro daño.
+- No hay excepción para administradores: un OP sin ciudad que golpee un Gólem de una ciudad Activa también inicia un ataque.
+- Un golpe solo cuenta como golpe de asedio si hay asedio y la ciudad sigue En guerra (si un administrador la pone Inactiva o Bloqueada en mitad del asedio, sus Gólems ya son invulnerables).
+
+### Asedio (paso 5.4)
+
+- `SiegeStateMachine` (lógica pura) guarda qué ciudades están en asedio y quién dio el primer golpe. Transiciones: empezar, ganan los atacantes, ganan los defensores, cancelar. Cada final solo vale si el asedio seguía en curso, así que solo hay un final: si el Gólem principal muere justo cuando vence el temporizador, gana el primero que llegue.
+- Primer golpe a un Gólem de una ciudad Activa: `setState(AT_WAR, SYSTEM)`; si no cambia (por ejemplo, la ciudad entró en eliminación), no empieza nada. Después, temporizador de ataque `siege.attack-timer` (no persistente, id `siege:<ciudad>`, tipo `siege-attack`), `SiegeStarted` y aviso a todo el servidor (`siege.started`: ciudad, atacante, minutos redondeados hacia arriba). Un segundo "primer golpe" no reinicia nada.
+- Muere el Gólem principal con el asedio en curso: se detiene el temporizador y ganan los atacantes (`SiegeEnded(ATTACKERS_WIN)`, aviso `siege.ended.attackers-win`). La muerte de un secundario no termina nada.
+- Vence el temporizador con el principal vivo: ganan los defensores (`SiegeEnded(DEFENDERS_WIN)`, aviso `siege.ended.defenders-win`).
+- Mientras dura el asedio, los Gólems muertos (secundarios) no reaparecen; reaparecen cuando el asedio termina.
+- Al terminar: si ganan los atacantes, vulnerabilidad; si ganan los defensores, recuperación (paso 5.5).
+- Cambio de estado por un administrador o reinicio durante un asedio o una vulnerabilidad: paso 5.6.
+
+### Vulnerabilidad y recuperación (paso 5.5)
+
+- Ganan los atacantes → `VulnerabilityService`: la protección de Residence de esa ciudad se apaga (`setProtection(cityId, false)`, solo esa ciudad) durante `siege.vulnerability`, con aviso a todo el servidor (`siege.vulnerability.started`: ciudad, minutos). La ciudad sigue En guerra con el asedio ya resuelto: sus Gólems son invulnerables y el principal no reaparece; los secundarios sí (el asedio terminó). Los atacantes pueden saquear porque no hay protección.
+- Al terminar la vulnerabilidad: `setProtection(cityId, true)`, el principal vuelve a reaparecer en su sitio, aviso `siege.vulnerability.ended` y empieza la recuperación con `siege.cooldown-attackers-win`. Si Residence falla al apagar o restaurar, se avisa en la consola y el ciclo sigue.
+- Ganan los defensores → `RecoveryService` directamente, con `siege.cooldown-defenders-win`. La protección no se toca.
+- Recuperación: `setState(RECOVERING, SYSTEM)` y temporizador persistente (`recovery:<ciudad>`, tipo `siege-recovery`): sobrevive a un reinicio con el tiempo que le quedaba. Al vencer, si la ciudad sigue En recuperación pasa a Activa (aviso `siege.recovery.ended`) y se puede atacar de nuevo; si un administrador cambió el estado mientras tanto, no se fuerza Activa.
+- El temporizador de vulnerabilidad no es persistente (es parte del asedio, que se cancela al reiniciar; ver el paso 5.6).
+
+### Cancelaciones (paso 5.6)
+
+- Un administrador pone la ciudad Inactiva o Bloqueada (`CityStateChanged` con causa `ADMIN`), que tienen prioridad:
+  - Asedio en curso: se cancela sin vencedor, se detiene el temporizador de ataque, `SiegeCancelled(ciudad, "admin")` y aviso a todo el servidor (`siege.cancelled`).
+  - Vulnerabilidad: se detiene y se restaura la protección de Residence, con el mismo aviso. Sin `SiegeCancelled`: ese asedio ya terminó con vencedor (`SiegeEnded`).
+  - Recuperación: se detiene su temporizador, sin aviso; el estado lo decide el administrador.
+  - Defensas restauradas: los Gólems muertos reaparecen (ya nada los retiene) y los vivos se curan del todo.
+- Eliminación de una ciudad: `GolemDataParticipant` cancela primero el asedio, la vulnerabilidad o la recuperación (`SiegeCancelled(ciudad, "ciudad eliminada")` si había asedio), sin aviso y sin restaurar la protección (la región ya la borró el participante de Residence).
+- Reinicio del servidor: ningún asedio ni vulnerabilidad sobrevive. Al arrancar:
+  - Todas las ciudades (salvo las que están en eliminación) recuperan la protección de Residence (`setProtection(true)`). Ojo: esto sobrescribe en cada arranque los flags de `residence.protection-flags` que un administrador hubiera abierto a mano en una región de ciudad.
+  - Una ciudad En guerra pasa a Activa (`setState(ACTIVE, SYSTEM)`), sin vencedor: `SiegeCancelled(ciudad, "reinicio")`, aviso en la consola y Gólems curados.
+  - Una ciudad En recuperación sin temporizador pasa a Activa (no se sabe cuánto le quedaba). Con temporizador, sigue con el tiempo que le quedaba.
+- Al apagar el plugin también se restaura la protección de las ciudades vulnerables (primera red de seguridad; si el servidor se cae, lo arregla el arranque).
+- PvP (`PvpBlockListener`, R13): se cancela el daño entre jugadores (golpe, flecha, poción...; el responsable sale del `DamageSource`) si la víctima o el atacante están dentro del territorio de una ciudad En recuperación, con aviso `pvp.recovering` en la action bar del atacante. Hacerse daño a uno mismo no cuenta. Fuera de la recuperación no se toca el PvP (reglas del servidor y de Residence).
+
+### Comandos (paso 5.7)
+
+- `/cc siege [ciudad]` (permiso `citycore.siege`, todos por defecto): fase de seguridad de la ciudad indicada por su clave o, sin argumento, de la ciudad en la que está el jugador. Fases: asedio, vulnerable, en recuperación (cada una con su tiempo restante, `m:ss` o `h:mm:ss`, redondeado hacia arriba al segundo) o ninguna (con el estado de la ciudad). Mensajes `siege.status.*`.
+- `/cc golems <ciudad>` (permiso `citycore.admin.golems`, op): lista los Gólems de la ciudad con su estado (vivo con su vida, chunk sin cargar, muerto) y su posición de guardia. Mensajes `golems.*`.
+- `/cc golems <ciudad> move` (solo jugadores): recoloca la posición de guardia en el punto del jugador: el principal en el punto exacto, los secundarios en círculo a `security.golems.secondary-radius`, sobre el suelo. Los vivos con el chunk cargado se teletransportan, los de chunks sin cargar solo cambian su posición guardada, los muertos aparecen. Auditoría `golems.move`.
+- `/cc golems <ciudad> respawn`: hace aparecer los Gólems que faltan y cura a todos. Auditoría `golems.respawn`.
+- `move` y `respawn` se rechazan con la ciudad en eliminación (`city.being-deleted`) o durante un asedio o la vulnerabilidad (`golems.busy`): no deben cambiar el resultado de un asedio.
+
 ## Contratos entre módulos
 
 - `CityService`: `getCity(id)`, `getCityByKey(key)`, `getCityByPlayer(uuid)`, `getCities()`, `getState(id)`, `setState(id, state, cause)`, `getCapacity()`, `countCitizens(id)`, `canAcceptCitizens(id)`. La expansión no está en la API: solo la usa `/cc expand`, dentro del propio módulo (`ExpansionService`).
@@ -269,7 +343,7 @@ Reglas de los cambios de estado:
 - `CityLevelService` (stub): `getLevel(cityId)`; evento `CityLevelChanged`. En Alpha todas las ciudades están en nivel 1 y el evento no se lanza.
 - `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
 - `CitizenshipService` (amplía `CitizenLookup`): `getCityOf(uuid)`, `countCitizens(cityId)`, `getCitizens(cityId)`, `hasHadCity(uuid)`; eventos `CitizenJoined` y `CitizenRemoved` (jugador, ciudad y motivo). Asignar y quitar ciudad no está en la API.
-- `SiegeService`: `isUnderSiege(cityId)`; eventos `SiegeStarted`, `SiegeEnded(result)`, `SiegeCancelled`.
+- `SiegeService`: `isUnderSiege(cityId)`; eventos `SiegeStarted` (ciudad, primer atacante), `SiegeEnded` (ciudad, `Result`: `ATTACKERS_WIN | DEFENDERS_WIN`) y `SiegeCancelled` (ciudad, motivo).
 - `ResidenceAdapter`: `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)`, `hasRegion(cityId)` (para verificar la eliminación), `addMember(cityId, playerId)` y `removeMember(cityId, playerId)` (paso 4.5, métodos `default`). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`) es propio de la integración, que solo depende de core.
   - `ResidenceAdapterImpl` (paso 2.2b) es la única clase que importa la API de Residence. La región de cada ciudad se llama `citycore-<id de la ciudad>` (el id no cambia; el nombre de la ciudad sí podría), su dueño son las tierras del servidor de Residence, se crea en modo admin (sin límites de jugador ni cobro) y ocupa toda la altura del mundo. `setProtection` pone los flags de `residence.protection-flags` en `FALSE` (protegido) o `TRUE` (abierto a todos).
   - `plugin.yml` declara `softdepend: [Residence]`. Si Residence no está instalado se usa `PendingResidenceAdapter` (regiones solo en memoria y consola; los territorios no protegen nada) y se avisa al arrancar.
@@ -309,6 +383,11 @@ Reglas de los cambios de estado:
 | `siege.vulnerability` | Duración de la vulnerabilidad | [definir] |
 | `siege.cooldown-defenders-win` | Recuperación si ganan los defensores | [definir] |
 | `siege.cooldown-attackers-win` | Recuperación si ganan los atacantes | [definir] |
+| `security.golems.main-entity` / `secondary-entity` | Tipo de entidad del Gólem principal y de los secundarios | IRON_GOLEM |
+| `security.golems.main-health` / `secondary-health` | Vida máxima del principal y de los secundarios | 200 / 100 (provisional) |
+| `security.golems.secondary-count` | Gólems secundarios por ciudad | 2 (provisional) |
+| `security.golems.secondary-radius` | Distancia de los secundarios al spawn de la ciudad | 6 (provisional) |
+| `security.golems.leash-radius` | Distancia a su sitio a partir de la cual un Gólem vuelve teletransportado | 16 (provisional) |
 
 ## Fuera de alcance en Alpha
 

@@ -70,6 +70,8 @@ help:
     border: "Muestra con partículas el borde de una ciudad"
     jp: "Muestra tu saldo de JP"
     citizen: "Consulta, asigna o quita la ciudad de un jugador"
+    siege: "Estado del asedio de una ciudad"
+    golems: "Lista, recoloca o repone los Gólems de una ciudad"
 
 # /cc reload: <file> (config.yml o messages.yml), <error>
 reload:
@@ -312,3 +314,67 @@ citizen:
   removed-you: "<prefix><light_purple>Un administrador te quitó de <aqua><city></aqua>. Ahora no tienes ciudad."
   # Al ciudadano conectado cuando se elimina su ciudad: <city>
   city-deleted: "<prefix><light_purple>Tu ciudad <aqua><city></aqua> fue eliminada. Ahora no tienes ciudad."
+
+# Gólems de las ciudades (SYS-04)
+golem:
+  # Nombre visible sobre el Gólem (sin <prefix>): <city>
+  name:
+    main: "<gold><bold>Gólem guardián</bold> <yellow>de <city>"
+    secondary: "<yellow>Guardián de <city>"
+  # En la action bar, al golpear un Gólem de tu propia ciudad.
+  own-city: "<red>No puedes atacar a los Gólems de tu ciudad."
+  # En la action bar, al golpear un Gólem de una ciudad que no se puede atacar: <city>, <state>
+  invulnerable: "<red><city> está <state>: sus Gólems no se pueden atacar."
+
+# Asedios: avisos a todo el servidor (SYS-04)
+siege:
+  # <city>, <attacker>, <minutes>
+  started: "<prefix><red><bold>¡<city> está bajo asedio!</bold> <gold><attacker></gold> atacó sus Gólems. Los atacantes tienen <yellow><minutes> min</yellow> para derribar al Gólem guardián."
+  ended:
+    # <city>
+    attackers-win: "<prefix><red>¡Cayó el Gólem guardián de <gold><city></gold>! Los atacantes ganan el asedio."
+    defenders-win: "<prefix><green><gold><city></gold> resistió el asedio: el Gólem guardián sigue en pie. Los defensores ganan."
+  vulnerability:
+    # <city>, <minutes>
+    started: "<prefix><red><gold><city></gold> queda vulnerable durante <yellow><minutes> min</yellow>: su protección está desactivada."
+    # <city>
+    ended: "<prefix><green><gold><city></gold> recupera sus defensas: vuelve el Gólem guardián y se restaura la protección."
+  recovery:
+    # <city>
+    ended: "<prefix><green><gold><city></gold> termina su recuperación y vuelve a estar Activa."
+  # Un administrador puso la ciudad Inactiva o Bloqueada durante el asedio o la vulnerabilidad: <city>
+  cancelled: "<prefix><yellow>El asedio a <gold><city></gold> se canceló sin vencedor; sus defensas se restauran."
+  # /cc siege [ciudad]
+  status:
+    not-in-city: "<prefix><dark_purple>No estás dentro de ninguna ciudad. Usa <light_purple>/cc siege \\<clave></light_purple>."
+    # <city>, <state>
+    none: "<prefix><aqua><city></aqua><light_purple>: sin asedio (<state>)."
+    # <city>, <time> (m:ss o h:mm:ss)
+    siege: "<prefix><aqua><city></aqua><red>: asedio en curso, quedan <yellow><time></yellow>."
+    vulnerable: "<prefix><aqua><city></aqua><red>: vulnerable (protección desactivada), quedan <yellow><time></yellow>."
+    recovering: "<prefix><aqua><city></aqua><light_purple>: En recuperación (sin PvP ni ataques), quedan <aqua><time></aqua>."
+
+# /cc golems <ciudad> [move | respawn] (administración)
+golems:
+  # <city>
+  none: "<prefix><light_purple><aqua><city></aqua> no tiene Gólems."
+  # <city>, <count>
+  header: "<prefix><light_purple>Gólems de <aqua><city></aqua> (<aqua><count></aqua>):"
+  # Nombre de cada Gólem en la lista; secondary: <slot>
+  main: "Principal"
+  secondary: "Secundario <slot>"
+  # <golem>, <health>, <max>, <position>
+  alive: "<dark_gray>  » </dark_gray><aqua><golem></aqua><dark_gray> — </dark_gray><green>vivo <health>/<max></green><dark_gray> — <position>"
+  # <golem>, <position>
+  unloaded: "<dark_gray>  » </dark_gray><aqua><golem></aqua><dark_gray> — </dark_gray><yellow>en un chunk sin cargar</yellow><dark_gray> — <position>"
+  dead: "<dark_gray>  » </dark_gray><aqua><golem></aqua><dark_gray> — </dark_gray><red>esperando para reaparecer</red><dark_gray> — <position>"
+  # <city>
+  busy: "<prefix><dark_purple><light_purple><city></light_purple> tiene un asedio o una vulnerabilidad en curso: no se pueden mover ni reponer sus Gólems."
+  # <city>, <count>
+  moved: "<prefix><light_purple>Gólems de <aqua><city></aqua> recolocados alrededor de tu posición (<aqua><count></aqua>)."
+  respawned: "<prefix><light_purple>Gólems de <aqua><city></aqua>: <aqua><count></aqua> repuestos y los vivos curados."
+
+# PvP (SYS-04)
+pvp:
+  # En la action bar, al atacar a un jugador dentro de una ciudad En recuperación: <city>
+  recovering: "<red><city> está En recuperación: no hay PvP en su territorio."

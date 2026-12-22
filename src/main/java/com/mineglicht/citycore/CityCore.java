@@ -23,6 +23,7 @@ import com.mineglicht.citycore.economy.internal.EconomyModule;
 import com.mineglicht.citycore.integration.residence.ResidenceModule;
 import com.mineglicht.citycore.jp.internal.JpModule;
 import com.mineglicht.citycore.progression.internal.ProgressionModule;
+import com.mineglicht.citycore.security.internal.SecurityModule;
 
 public final class CityCore extends JavaPlugin {
     private ModuleManager moduleManager;
@@ -105,6 +106,9 @@ public final class CityCore extends JavaPlugin {
             // Ciudadanía (SYS-02). Depende de cities y jp; registra CitizenLookup para SYS-01.
             // Recibe el plugin para registrar sus listeners (fase inicial).
             moduleManager.registerModule(new CitizenshipModule(services, getLogger(), this,
+                    getServer().getPluginManager()::callEvent));
+            // Seguridad (SYS-04). Depende de cities y residence; registra SiegeService.
+            moduleManager.registerModule(new SecurityModule(services, getLogger(), this,
                     getServer().getPluginManager()::callEvent));
             //         >>>>><<<<
 

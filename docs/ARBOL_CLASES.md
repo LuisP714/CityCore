@@ -105,11 +105,17 @@ com.mineglicht.citycore
 │                      EarningListener (minería, cosecha, mobs), DistanceTracker (distancia, cada segundo)
 │
 └── security/                             SYS-04
-    ├── api/ SiegeService, events/ SiegeStarted, SiegeEnded, SiegeCancelled
+    ├── api/ SiegeService, events/ SiegeStarted, SiegeEnded (con el enum Result), SiegeCancelled
     └── internal/
-        ├── golem/ GolemManager, GolemFactory, GolemRepository
-        ├── siege/ SiegeManager, SiegeStateMachine, AttackListener
-        ├── VulnerabilityService
+        ├── SecurityModule                depende de cities y residence; comprueba las duraciones siege.*
+        ├── golem/ GolemManager (crear los que faltan, correa, solo daño de jugadores, reaparecer, huérfanos),
+        │          GolemFactory (entidad con PDC, tipo y vida de config, círculo de secundarios),
+        │          GolemRepository (tabla security_golems), GolemDataParticipant (al eliminar la ciudad)
+        ├── siege/ SiegeManager (empieza y termina el asedio, temporizador, eventos y avisos),
+        │          SiegeStateMachine (asedios en curso, un solo final), AttackListener (qué golpe de jugador cuenta: decide())
+        ├── commands/ SiegeCommand (/cc siege [ciudad]: fase y tiempo restante),
+        │          GolemCommand (/cc golems <ciudad> [move | respawn]: lista, recolocar y reaparecer)
+        ├── VulnerabilityService          protección de Residence apagada tras ganar los atacantes; el principal espera
         ├── RecoveryService               cooldown según quién gane
-        └── PvpBlockListener
+        └── PvpBlockListener              PvP bloqueado si la víctima o el atacante están en una ciudad En recuperación
 ```
