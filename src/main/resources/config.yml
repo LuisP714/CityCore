@@ -45,15 +45,20 @@ expansion:
   # Precio por cada bloque de superficie nueva.
   price-per-block: 8           # PROVISIONAL
 
-# JP (Job Points): requisitos, costes y obtención.
-residence:
-  # Flags de Residence que se abren para todos al quitar la protección de una ciudad
-  # (por ejemplo, durante un asedio) y se cierran al volver a ponerla.
-  protection-flags: [build, destroy, use, container]   # PROVISIONAL
-  # Flags que recibe cada ciudadano en la región de su ciudad (para poder construir en ella).
-  # Se le quitan al salir de la ciudad.
-  member-flags: [build, destroy, use, container]       # PROVISIONAL
+# Región de cada ciudad en WorldGuard (citycore-<id>). Solo sus miembros (los ciudadanos)
+# pueden construir y usar cosas dentro.
+region:
+  # Flags de WorldGuard que se ponen en "allow" para todos durante el saqueo de un asedio
+  # y se quitan al terminar (la región vuelve a "solo los ciudadanos").
+  siege-open-flags: [build, interact, chest-access, use]   # PROVISIONAL
 
+# Regiones de Residence de los jugadores (casas, subzonas, alquileres) dentro de las ciudades.
+residence:
+  # Flags que se abren para todos en las casas de una ciudad durante el saqueo de un asedio.
+  # Al terminar, cada casa recupera exactamente los flags que tenía.
+  protection-flags: [build, destroy, use, container]   # PROVISIONAL
+
+# JP (Job Points): requisitos, costes y obtención.
 jp:
   # Segundos entre avisos de "no tienes JP" a un mismo jugador (para no llenar el chat).
   notice-cooldown: 3           # PROVISIONAL

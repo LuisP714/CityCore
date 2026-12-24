@@ -3,8 +3,9 @@ version: '1.0.0'
 main: com.mineglicht.citycore.CityCore
 api-version: '26.3'
 
-# Residence es opcional: si está instalado, arranca antes que CITYCORE y protege los territorios.
-softdepend: [Residence]
+# Opcionales: si están instalados, arrancan antes que CITYCORE.
+# WorldGuard (con WorldEdit) protege el territorio de cada ciudad; Residence, las casas de los jugadores.
+softdepend: [WorldGuard, Residence]
 
 description: Modular city management system.
 author: Mineglicht
@@ -44,6 +45,7 @@ permissions:
       citycore.admin.jp: true
       citycore.admin.citizen: true
       citycore.admin.golems: true
+      citycore.admin.residence: true
   citycore.admin.reload:
     description: Recargar config.yml con /cc reload.
     default: op
@@ -73,6 +75,9 @@ permissions:
     default: op
   citycore.admin.golems:
     description: Listar, recolocar y reponer los Gólems de una ciudad con /cc golems.
+    default: op
+  citycore.admin.residence:
+    description: Crear, ampliar y alquilar regiones de Residence en cualquier sitio (fuera de las ciudades o en una ciudad ajena).
     default: op
   # Nadie lo tiene por defecto (tampoco los OP): si no, al probar en supervivencia nunca se cobraría.
   # El modo creativo ya ignora requisitos y costes.

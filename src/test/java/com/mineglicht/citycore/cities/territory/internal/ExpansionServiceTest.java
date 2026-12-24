@@ -30,7 +30,8 @@ import com.mineglicht.citycore.cities.territory.api.Territory;
 import com.mineglicht.citycore.cities.territory.api.events.TerritoryExpanded;
 import com.mineglicht.citycore.economy.api.ChargeResult;
 import com.mineglicht.citycore.economy.api.EconomyService;
-import com.mineglicht.citycore.integration.residence.PendingResidenceAdapter;
+import com.mineglicht.citycore.integration.region.PendingRegionAdapter;
+import com.mineglicht.citycore.integration.region.RegionBounds;
 
 /** Sin base de datos: la expansión solo trabaja en memoria. */
 class ExpansionServiceTest {
@@ -65,7 +66,7 @@ class ExpansionServiceTest {
     }
 
     private final FakeEconomy economy = new FakeEconomy();
-    private final PendingResidenceAdapter residence = new PendingResidenceAdapter(LOGGER);
+    private final PendingRegionAdapter residence = new PendingRegionAdapter(LOGGER);
     private final List<Event> events = new ArrayList<>();
     private final YamlConfiguration sizeTable = new YamlConfiguration();
     private int maxPerCommand = 16;
@@ -81,13 +82,22 @@ class ExpansionServiceTest {
         sizeTable.set("1.width", 100);
         sizeTable.set("1.length", 100);
         territories = new TerritoryServiceImpl(new TerritoryRepository(), new SizeLimits(() -> sizeTable),
-                () -> 0, () -> 50, () -> 50);
+                () -> 0, () -> 50, () -> 50, this::cutsHouse);
         cities = new CityServiceImpl(new CityRepository(), new CapacityManager(() -> 20, Optional::empty),
                 () -> 4, territories, residence, cityId -> 1, events::add, () -> Instant.EPOCH);
         expansion = new ExpansionService(cities, territories, cityId -> 1, economy, residence,
                 () -> maxPerCommand, () -> price, events::add, LOGGER);
         city = cities.createCity("Lugo", CENTER);
         events.clear();
+    }
+
+    /** Una casa de Residence de un jugador (null: ninguna), para la regla de no cortarla. */
+    private RegionBounds house;
+
+    /** Igual que CityResidences.findCut: la casa queda a medias (la toca sin contenerla). */
+    private Optional<String> cutsHouse(RegionBounds territory) {
+        return house != null && territory.intersects(house) && !territory.contains(house)
+                ? Optional.of("casa") : Optional.empty();
     }
 
     private Territory territory() {
@@ -185,5 +195,27 @@ class ExpansionServiceTest {
         assertEquals(8, expansion.cost(1, 3), "7.5 → 8");
         price = 0;
         assertEquals(0, expansion.cost(16, 100));
+    }
+
+    @Test
+    void noCortaUnaRegionDeResidenceDeUnJugador() {
+        house = new RegionBounds("world", 30, 40, -5, 5); // el territorio llega hasta x = 24
+
+        CityException e = assertThrows(CityException.class, () -> expansion.expand(city.id(), Direction.EAST, 10));
+        assertEquals("territory.residence-cut", e.getKey());
+        assertEquals(24, territory().maxX(), "El territorio sigue igual");
+        assertTrue(economy.charges.isEmpty(), "La fallida no cobra");
+
+        expansion.expand(city.id(), Direction.EAST, 16); // hasta x = 40: la casa queda entera dentro
+        assertEquals(40, territory().maxX());
+    }
+
+    @Test
+    void noSeCreaUnaCiudadQueCorteUnaRegionDeResidence() {
+        house = new RegionBounds("world", 300, 340, 0, 10);
+
+        CityException e = assertThrows(CityException.class,
+                () -> cities.createCity("Fresno", new CityLocation("world", 280, 64, 0, 0, 0))); // x 255..304
+        assertEquals("territory.residence-cut", e.getKey());
     }
 }

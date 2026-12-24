@@ -27,7 +27,7 @@ import com.mineglicht.citycore.core.timer.PersistentTimerService;
 import com.mineglicht.citycore.security.api.events.SiegeCancelled;
 import com.mineglicht.citycore.security.api.events.SiegeEnded;
 import com.mineglicht.citycore.security.internal.FakeCities;
-import com.mineglicht.citycore.security.internal.FakeResidence;
+import com.mineglicht.citycore.security.internal.FakeRegion;
 import com.mineglicht.citycore.security.internal.RecoveryService;
 import com.mineglicht.citycore.security.internal.VulnerabilityService;
 import com.mineglicht.citycore.security.internal.golem.GolemFactory;
@@ -48,7 +48,7 @@ class SiegeCancellationTest {
     private DatabaseProvider database;
     private PersistentTimerService timers;
     private final FakeCities cities = new FakeCities();
-    private final FakeResidence residence = new FakeResidence();
+    private final FakeRegion residence = new FakeRegion();
     private final List<String> broadcasts = new ArrayList<>();
     private final List<Event> events = new ArrayList<>();
     private final List<UUID> healed = new ArrayList<>();

@@ -152,6 +152,7 @@ class ConfigManagerTest {
         manager.getInt("territory.outline.spacing");
         manager.getInt("expansion.max-per-command");
         manager.getDouble("expansion.price-per-block");
+        assertFalse(manager.getSection("region").getStringList("siege-open-flags").isEmpty());
         assertFalse(manager.getSection("residence").getStringList("protection-flags").isEmpty());
         manager.getSection("jp");
         manager.getInt("jp.notice-cooldown");

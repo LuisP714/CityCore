@@ -20,6 +20,7 @@ import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
 import com.mineglicht.citycore.core.timer.PersistentTimerService;
 import com.mineglicht.citycore.economy.internal.EconomyModule;
+import com.mineglicht.citycore.integration.region.RegionModule;
 import com.mineglicht.citycore.integration.residence.ResidenceModule;
 import com.mineglicht.citycore.jp.internal.JpModule;
 import com.mineglicht.citycore.progression.internal.ProgressionModule;
@@ -93,8 +94,8 @@ public final class CityCore extends JavaPlugin {
             // Stubs de Alpha: economía (SYS-05) y progresión (SYS-06).
             moduleManager.registerModule(new EconomyModule(services, getLogger()));
             moduleManager.registerModule(new ProgressionModule(services, getLogger()));
-            // Integración con Residence (adaptador real si Residence está instalado; si no, el provisional).
-            moduleManager.registerModule(new ResidenceModule(services, getLogger(), getServer()));
+            // Región de cada ciudad con WorldGuard (si no está instalado, un adaptador de respaldo).
+            moduleManager.registerModule(new RegionModule(services, getLogger(), getServer()));
             // Ciudades (SYS-01). Recibe el plugin (tareas repetidas: bordes con partículas),
             // cómo ejecutar en el hilo principal y cómo lanzar eventos.
             moduleManager.registerModule(new CitiesModule(services, getLogger(), this,
@@ -107,7 +108,9 @@ public final class CityCore extends JavaPlugin {
             // Recibe el plugin para registrar sus listeners (fase inicial).
             moduleManager.registerModule(new CitizenshipModule(services, getLogger(), this,
                     getServer().getPluginManager()::callEvent));
-            // Seguridad (SYS-04). Depende de cities y residence; registra SiegeService.
+            // Integración con Residence: casas de los jugadores dentro de su ciudad. Depende de cities.
+            moduleManager.registerModule(new ResidenceModule(services, getLogger(), this));
+            // Seguridad (SYS-04). Depende de cities, region y residence; registra SiegeService.
             moduleManager.registerModule(new SecurityModule(services, getLogger(), this,
                     getServer().getPluginManager()::callEvent));
             //         >>>>><<<<

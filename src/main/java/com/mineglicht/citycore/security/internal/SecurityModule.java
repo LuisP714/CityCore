@@ -25,7 +25,8 @@ import com.mineglicht.citycore.core.storage.AsyncSaver;
 import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
 import com.mineglicht.citycore.core.timer.PersistentTimerService;
-import com.mineglicht.citycore.integration.residence.ResidenceAdapter;
+import com.mineglicht.citycore.integration.region.CityRegionAdapter;
+import com.mineglicht.citycore.integration.residence.CityResidences;
 import com.mineglicht.citycore.security.api.SiegeService;
 import com.mineglicht.citycore.security.api.events.SiegeEnded;
 import com.mineglicht.citycore.security.internal.commands.GolemCommand;
@@ -80,8 +81,9 @@ public class SecurityModule implements CityModule {
     @Override
     public Set<String> getDependencies() {
         // Por id y no por clase: un módulo no importa el internal de otro.
-        // cities: estado y territorio de la ciudad. residence: apagar y restaurar la protección.
-        return Set.of("cities", "residence");
+        // cities: estado y territorio de la ciudad. region: apagar y restaurar la protección de la ciudad.
+        // residence: abrir y restaurar las casas de los jugadores durante el saqueo.
+        return Set.of("cities", "region", "residence");
     }
 
     @Override
@@ -126,8 +128,9 @@ public class SecurityModule implements CityModule {
                 // siege.cooldown-attackers-win o siege.cooldown-defenders-win
                 result -> duration(config, "siege.cooldown-"
                         + (result == SiegeEnded.Result.ATTACKERS_WIN ? "attackers" : "defenders") + "-win"));
-        VulnerabilityService vulnerability = new VulnerabilityService(cities, services.get(ResidenceAdapter.class),
-                timers, recovery, broadcast, logger, () -> duration(config, "siege.vulnerability"));
+        VulnerabilityService vulnerability = new VulnerabilityService(cities, services.get(CityRegionAdapter.class),
+                services.get(CityResidences.class), timers, recovery, broadcast, logger,
+                () -> duration(config, "siege.vulnerability"));
         SiegeManager sieges = new SiegeManager(cities, timers, vulnerability, recovery, broadcast, events, logger,
                 () -> duration(config, "siege.attack-timer"), golems::healAll);
         services.register(SiegeService.class, sieges);

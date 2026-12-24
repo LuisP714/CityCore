@@ -4,7 +4,9 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 
 ## Arquitectura
 
-- Plataforma: Minecraft 26.3 con Paper 26.3 (dependencia `paper-api` 26.3), Java 25. Residence 5.1.4.1 (con CMILib), opcional.
+- Plataforma: Minecraft 26.3 con Paper 26.3 (dependencia `paper-api` 26.3), Java 25. Opcionales: WorldGuard 7.0.20 o posterior (con WorldEdit) y Residence 5.1.4.1 (con CMILib).
+  - WorldGuard protege el territorio de cada ciudad (una región por ciudad, solo para administración: los jugadores no la tocan). Residence queda libre para los jugadores: sus casas, subzonas y alquileres, siempre dentro de su ciudad. Las regiones de los dos plugins no chocan entre sí.
+  - WorldGuard está en el repositorio público de EngineHub (`https://maven.enginehub.org/repo/`): Maven lo descarga solo. En el `pom.xml` va como `provided`.
   - El `.jar` de Residence no está en ningún repositorio público ni se sube a Git (`/*.jar` en `.gitignore`). Cada desarrollador lo deja en la raíz del proyecto y lo instala una vez en su repositorio local de Maven: `mvn install:install-file -Dfile=Residence5.1.4.1.jar -DgroupId=com.bekvon.bukkit -DartifactId=residence -Dversion=5.1.4.1 -Dpackaging=jar -DgeneratePom=true`. En el `pom.xml` va como `provided`: en el servidor lo aporta el plugin.
 - Un paquete por módulo, con `api` (interfaces, modelos de solo lectura y eventos) e `internal`. Ningún módulo importa el `internal` de otro.
 - Los módulos se comunican por `ServiceRegistry` y eventos propios. `ModuleManager` los carga según sus dependencias.
@@ -55,12 +57,13 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 | --- | --- | --- |
 | core | ModuleManager, ServiceRegistry, config, storage, comandos, temporizadores | — |
 | jp (SYS-03) | Saldo, obtención, requisitos y costes de JP | core |
-| cities (SYS-01) | Ciudades, estados, capacidad, territorio, expansión | core, economy, progression, residence |
-| citizenship (SYS-02) | Ciudadanía, GUI de selección, fase inicial | core, cities, jp, residence (miembros de la región, paso 4.5) |
-| security (SYS-04) | Gólems, asedios, vulnerabilidad, recuperación | core, cities, residence |
+| cities (SYS-01) | Ciudades, estados, capacidad, territorio, expansión | core, economy, progression, region |
+| citizenship (SYS-02) | Ciudadanía, GUI de selección, fase inicial | core, cities, jp, region (miembros de la región, paso 4.5) |
+| security (SYS-04) | Gólems, asedios, vulnerabilidad, recuperación | core, cities, region, residence |
 | economy (SYS-05) | Fondo colectivo | stub en Alpha |
 | progression (SYS-06) | Nivel de ciudad | stub en Alpha |
-| integration/residence | ResidenceAdapter | core |
+| integration/region | CityRegionAdapter: región de cada ciudad (WorldGuard) | core |
+| integration/residence | CityResidences: regiones de Residence de los jugadores dentro de las ciudades | core, cities |
 
 ## Estados de ciudad
 
@@ -84,20 +87,21 @@ Reglas de los cambios de estado:
 
 ## SYS-01 Ciudades
 
-- Territorio: rectángulo alineado con X y Z (`minX`, `maxX`, `minZ`, `maxZ`), toda la altura del mundo, idéntico a la región de Residence de la ciudad (una región por ciudad).
+- Territorio: rectángulo alineado con X y Z (`minX`, `maxX`, `minZ`, `maxZ`), toda la altura del mundo, idéntico a la región de WorldGuard de la ciudad (una región por ciudad).
+- Regiones de Residence de los jugadores: deben quedar enteras dentro de una ciudad. Por eso crear o expandir una ciudad falla (`territory.residence-cut`, con el nombre de la región) si el territorio nuevo dejaría una región de Residence a medias, con una parte dentro y otra fuera. Una región que queda entera dentro se permite. El módulo `residence` lo comprueba con `CityResidences.findCut`; cities lo busca en el `ServiceRegistry` en cada uso (no lo declara como dependencia porque `residence` depende de `cities`).
 - Territorio inicial: centrado en el centro de la ciudad, con ancho y largo de config.
 - Geometría del territorio:
   - Límites en coordenadas de bloque inclusivas: `minX = 0` y `maxX = 49` son 50 bloques. Ancho es el eje X (oeste-este) y largo el eje Z (norte-sur).
   - Centrado en el bloque del centro: `minX = centroX − ancho / 2` (división entera) y `maxX = minX + ancho − 1`; igual en Z. Con 50 de ancho y centro 0 va de −25 a 24.
   - `territory.min-distance` es el número de bloques libres que debe haber entre dos territorios. Con 0 pueden quedar pegados lado con lado, pero nunca solaparse. Territorios de mundos distintos no chocan.
   - En `territory.max-size-per-level`, si un nivel no tiene fila se usa la del nivel más alto definido por debajo.
-- Crear una ciudad: se valida el territorio inicial (no supera el máximo del nivel 1 ni choca con otro territorio), después se crea la región de Residence y, solo si todo fue bien, se guarda la ciudad. Si algo falla, no queda nada creado y el administrador ve el motivo (por ejemplo, con qué ciudad choca).
-- Al eliminar una ciudad, su territorio se borra con ella y su región la borra el participante de Residence (`ResidenceDataParticipant`).
+- Crear una ciudad: se valida el territorio inicial (no supera el máximo del nivel 1 ni choca con otro territorio ni corta una región de Residence), después se crea la región de WorldGuard y, solo si todo fue bien, se guarda la ciudad. Si algo falla, no queda nada creado y el administrador ve el motivo (por ejemplo, con qué ciudad choca).
+- Al eliminar una ciudad, su territorio se borra con ella y su región la borra el participante de la región (`RegionDataParticipant`). Las regiones de Residence de los jugadores no se borran: son suyas.
 - Una ciudad sin territorio (creada en pruebas antes del paso 2.4) se avisa en la consola al arrancar: hay que eliminarla y volver a crearla.
 - `/cc expand <n>`: solo un ciudadano dentro de su territorio y con la ciudad Activa. La dirección es la cardinal más cercana al yaw del jugador (se ignora el pitch); ese lado avanza `n` bloques. Yaw 0 = sur, 90 = oeste, 180 = norte, 270 = este; cada dirección cubre 45° a cada lado y en el límite exacto gana la siguiente en sentido horario (45° → oeste).
-- Validaciones, en orden: `n` entero entre 1 y `expansion.max-per-command`; ancho y largo no superan el máximo del nivel; sin intersección con otro territorio (más `territory.min-distance`); cobro a economy; actualizar Residence. Si Residence falla, se revierte el territorio y se devuelve el cobro. El territorio nuevo solo se guarda cuando Residence confirma, así que "revertir" es no aplicarlo. Si falla una validación o el cobro, no se cobra nada ni cambia nada. Antes de validar se comprueba que la ciudad existe, está Activa, no está en eliminación y tiene territorio.
+- Validaciones, en orden: `n` entero entre 1 y `expansion.max-per-command`; ancho y largo no superan el máximo del nivel; sin intersección con otro territorio (más `territory.min-distance`); sin cortar una región de Residence; cobro a economy; ampliar la región de WorldGuard. Si la región falla, se revierte el territorio y se devuelve el cobro. El territorio nuevo solo se guarda cuando la región confirma, así que "revertir" es no aplicarlo. Si falla una validación o el cobro, no se cobra nada ni cambia nada. Antes de validar se comprueba que la ciudad existe, está Activa, no está en eliminación y tiene territorio.
 - Coste: se cobra la superficie plana nueva, `n × largo del lado que avanza × expansion.price-per-block`. Ejemplo: avanzar 10 bloques un lado de 1000 bloques son 10 000 bloques nuevos; a 8 GLICHTCOINS por bloque, 80 000 GLICHTCOINS. La economía usa enteros: si `price-per-block` tiene decimales, el total se redondea hacia arriba (nunca se cobra de menos). Se cobra del fondo colectivo de la ciudad, no del jugador.
-- Las expansiones de una misma ciudad se procesan de una en una. No hace falta una cola: todo el proceso (validar, cobrar, Residence) ocurre seguido en el hilo principal, así que dos expansiones nunca se mezclan. Si el cobro pasara a ser asíncrono, habría que añadir una cola por ciudad.
+- Las expansiones de una misma ciudad se procesan de una en una. No hace falta una cola: todo el proceso (validar, cobrar, región) ocurre seguido en el hilo principal, así que dos expansiones nunca se mezclan. Si el cobro pasara a ser asíncrono, habría que añadir una cola por ciudad.
 - Al terminar una expansión se lanza el evento `TerritoryExpanded` (ciudad, territorio anterior y nuevo, dirección, bloques) y queda en el registro de auditoría (`city.expand`).
 - Nivel inicial 1. La tabla de tamaño máximo por nivel vive en la config de SYS-01.
 - La especialización es solo una etiqueta, sin efecto, en Alpha. Depende de la ubicación de la ciudad en el mapa, así que no hay una lista cerrada: es un texto libre opcional que pone un administrador.
@@ -133,7 +137,7 @@ Reglas de los cambios de estado:
   - Mapa de altura: `MOTION_BLOCKING_NO_LEAVES` (sin hojas; el agua cuenta como superficie, como en `WORLD_SURFACE_WG`).
 - Profundidad (paso 4.2): un jugador en fase inicial no puede romper un bloque si `altura natural − Y del bloque > citizenship.initial-phase.max-depth` (con 30 y superficie en Y 64 se mina hasta Y 34). Solo en mundos normales (en el Nether la superficie sería el techo de bedrock).
 - Nether y End (paso 4.2): a un jugador en fase inicial se le cancela cualquier viaje a esas dimensiones desde otro mundo, por portal o por teletransporte (así `/tpa` o `/tp` no se lo saltan). Los teletransportes dentro del mismo mundo (perlas de ender) no se tocan. Quien ya estaba allí (por ejemplo, antes de instalar el plugin) no se expulsa: solo no puede volver a entrar.
-- Crear regiones (paso 4.2): a todo jugador sin ciudad (en fase inicial o que la perdió) se le quita el permiso de Residence `residence.create` con un `PermissionAttachment` de Bukkit, y se le devuelve al entrar en una ciudad. No hace falta tocar `ResidenceAdapter` ni la API de Residence. Se recalcula al conectarse y con `CitizenJoined` / `CitizenRemoved`.
+- Crear regiones (paso 4.2): a todo jugador sin ciudad (en fase inicial o que la perdió) se le quita el permiso de Residence `residence.create` con un `PermissionAttachment` de Bukkit, y se le devuelve al entrar en una ciudad. No hace falta tocar la API de Residence. Al ciudadano que lo recupera, `ResidenceClaimListener` (módulo `residence`) solo le deja crear regiones enteras dentro de su propia ciudad (ver "Regiones de Residence de los jugadores"). Se recalcula al conectarse y con `CitizenJoined` / `CitizenRemoved`.
 - Los avisos de la fase inicial van a la barra de acción (`initial-phase.*` en `messages.yml`): un portal puede reintentar el viaje muchas veces seguidas.
 - `citycore.admin.initialphase.bypass` libra de las restricciones de la fase inicial y de no tener ciudad. Nadie lo tiene por defecto (tampoco los OP), como `citycore.admin.jp.bypass`, para poder probar con una cuenta OP. Se comprueba en cada acción; para el permiso de crear regiones, al conectarse o al cambiar de ciudad.
 - Jugador sin ciudad (Alpha): no vuelve a la fase inicial, no puede crear regiones y solo un administrador le asigna ciudad.
@@ -161,12 +165,12 @@ Reglas de los cambios de estado:
 - Funciona con jugadores desconectados (la ciudadanía está en memoria; se buscan por nombre sin consultar a internet, como `/cc jp`, y deben haber entrado alguna vez). Si está conectado se le avisa y, al asignarle ciudad, se le teletransporta al spawn. Un desconectado no se teletransporta al volver (decisión del paso 4.4: haría falta guardar un teletransporte pendiente).
 - Auditoría: `citizen.set` (jugador, ciudad, anterior) y `citizen.remove` (jugador, ciudad).
 
-### Residence y eliminación (paso 4.5)
+### Región de la ciudad y eliminación (paso 4.5)
 
-- Cada ciudadano es miembro de la región de Residence de su ciudad (`ResidenceAdapter.addMember`, flags de `residence.member-flags`), así puede construir en ella. `CitizenRegionSync` lo mantiene: con `CitizenJoined` lo añade, con `CitizenRemoved` lo quita de la región de la ciudad que deja (también al reasignar y al eliminar la ciudad), y al arrancar añade a todos los ciudadanos actuales (cubre a los que entraron antes del paso 4.5 y las regiones que SYS-01 recrea al arrancar; dar un permiso que ya tiene no cambia nada). Si Residence falla solo se avisa en la consola: la ciudadanía no se deshace.
-- Por eso `citizenship` depende también del módulo `residence`.
+- Cada ciudadano es miembro de la región de WorldGuard de su ciudad (`CityRegionAdapter.addMember`), así puede construir en ella. `CitizenRegionSync` lo mantiene: con `CitizenJoined` lo añade, con `CitizenRemoved` lo quita de la región de la ciudad que deja (también al reasignar y al eliminar la ciudad), y al arrancar añade a todos los ciudadanos actuales (cubre a los que entraron antes del paso 4.5 y las regiones que SYS-01 recrea al arrancar; añadir a quien ya es miembro no cambia nada). Si la región falla solo se avisa en la consola: la ciudadanía no se deshace.
+- Por eso `citizenship` depende también del módulo `region`.
 - Eliminación de una ciudad: el `CityDataParticipant` de SYS-02 (`CitizenshipDataParticipant`) quita la ciudad a todos sus ciudadanos con el motivo "ciudad eliminada" (cada uno lanza `CitizenRemoved`) y avisa a los conectados (`citizen.city-deleted`). Quedan sin ciudad, donde estén, sin volver a la fase inicial, y conservan sus datos personales. `verify` comprueba que la ciudad ya no tiene ciudadanos. Los datos están en memoria: se borran al momento y el `AsyncSaver` guarda las filas después.
-- El participante de Residence se registra antes, así que la región ya está borrada cuando se retiran los ciudadanos: `removeMember` sobre una región que no existe cuenta como hecho.
+- El participante de la región se registra antes, así que la región ya está borrada cuando se retiran los ciudadanos: `removeMember` sobre una región que no existe cuenta como hecho.
 
 ### Datos y servicio (paso 4.1)
 
@@ -263,14 +267,14 @@ Reglas de los cambios de estado:
 
 ### Módulo y API (paso 5.1)
 
-- Módulo `security`, depende de `cities` y `residence`. Al arrancar comprueba que `siege.attack-timer`, `siege.vulnerability`, `siege.cooldown-defenders-win` y `siege.cooldown-attackers-win` son mayores que 0 (en segundos) y registra `SiegeService` en el `ServiceRegistry`.
+- Módulo `security`, depende de `cities`, `region` y `residence`. Al arrancar comprueba que `siege.attack-timer`, `siege.vulnerability`, `siege.cooldown-defenders-win` y `siege.cooldown-attackers-win` son mayores que 0 (en segundos) y registra `SiegeService` en el `ServiceRegistry`.
 - Los asedios en curso viven solo en memoria (`SiegeManager`): se cancelan al reiniciar, así que no hay tabla de asedios.
 - Eventos (hilo principal): `SiegeStarted` (ciudad y jugador que dio el primer golpe), `SiegeEnded` (ciudad y resultado `ATTACKERS_WIN` o `DEFENDERS_WIN`, enum `SiegeEnded.Result`), `SiegeCancelled` (ciudad y motivo, sin vencedor). La lista de atacantes no va en `SiegeEnded` (decisión del paso 5.2: hasta que existan las recompensas, fuera de Alpha).
 
 ### Gólems (paso 5.2)
 
 - Cada ciudad tiene un Gólem principal (número 0) y `security.golems.secondary-count` secundarios (números 1 en adelante). Cada uno lleva en su PDC su ciudad y su número: así se reconoce aunque el servidor se reinicie, sin depender del nombre ni del tipo.
-- Tipo de entidad configurable (`security.golems.main-entity` y `secondary-entity`, por defecto `IRON_GOLEM`): cualquier criatura viva que se pueda crear. Otros tipos traen su comportamiento de vanilla (el Warden se entierra solo si no detecta nada y ataca a todo el mundo, ciudadanos incluidos), así que hay que probarlos antes. Una entidad personalizada de otro plugin (MythicMobs, ModelEngine...) necesitaría un adaptador aparte, como el de Residence.
+- Tipo de entidad configurable (`security.golems.main-entity` y `secondary-entity`, por defecto `IRON_GOLEM`): cualquier criatura viva que se pueda crear. Otros tipos traen su comportamiento de vanilla (el Warden se entierra solo si no detecta nada y ataca a todo el mundo, ciudadanos incluidos), así que hay que probarlos antes. Una entidad personalizada de otro plugin (MythicMobs, ModelEngine...) necesitaría un adaptador aparte, como el de WorldGuard o el de Residence.
 - Posición: el principal en el spawn de la ciudad; los secundarios repartidos en círculo a `security.golems.secondary-radius` bloques del spawn, sobre el suelo. Cada Gólem guarda su sitio: si después cambia el spawn, no se mueve.
 - Se crean los que falten al crear la ciudad (`CityCreated`) y al arrancar (ciudades ya existentes, o si se sube `secondary-count`). Bajar la cantidad no borra los que ya existen.
 - Vida máxima: `security.golems.main-health` y `secondary-health`. Al morir no sueltan objetos ni experiencia.
@@ -290,7 +294,7 @@ Reglas de los cambios de estado:
   - Asedio en curso en esa ciudad (`SiegeService.isUnderSiege`, mientras corre el temporizador de ataque): el golpe cuenta para el asedio.
   - Ciudad Activa: el golpe inicia un ataque (golpear un secundario también).
   - Cualquier otro caso (En recuperación, Inactiva, Bloqueada, o En guerra con el asedio ya resuelto, es decir, durante la vulnerabilidad): invulnerable, con aviso `golem.invulnerable` (ciudad y estado).
-- SYS-04 tiene la última palabra sobre el daño de jugadores a sus Gólems: el listener actúa en prioridad `HIGH` y, si el golpe cuenta, lo permite aunque otro plugin (por ejemplo Residence) lo hubiera cancelado. No toca ningún otro daño.
+- SYS-04 tiene la última palabra sobre el daño de jugadores a sus Gólems: el listener actúa en prioridad `HIGH` y, si el golpe cuenta, lo permite aunque otro plugin (por ejemplo WorldGuard) lo hubiera cancelado. No toca ningún otro daño.
 - No hay excepción para administradores: un OP sin ciudad que golpee un Gólem de una ciudad Activa también inicia un ataque.
 - Un golpe solo cuenta como golpe de asedio si hay asedio y la ciudad sigue En guerra (si un administrador la pone Inactiva o Bloqueada en mitad del asedio, sus Gólems ya son invulnerables).
 
@@ -306,8 +310,9 @@ Reglas de los cambios de estado:
 
 ### Vulnerabilidad y recuperación (paso 5.5)
 
-- Ganan los atacantes → `VulnerabilityService`: la protección de Residence de esa ciudad se apaga (`setProtection(cityId, false)`, solo esa ciudad) durante `siege.vulnerability`, con aviso a todo el servidor (`siege.vulnerability.started`: ciudad, minutos). La ciudad sigue En guerra con el asedio ya resuelto: sus Gólems son invulnerables y el principal no reaparece; los secundarios sí (el asedio terminó). Los atacantes pueden saquear porque no hay protección.
-- Al terminar la vulnerabilidad: `setProtection(cityId, true)`, el principal vuelve a reaparecer en su sitio, aviso `siege.vulnerability.ended` y empieza la recuperación con `siege.cooldown-attackers-win`. Si Residence falla al apagar o restaurar, se avisa en la consola y el ciclo sigue.
+- Ganan los atacantes → `VulnerabilityService`: la protección de esa ciudad se apaga (solo esa ciudad) durante `siege.vulnerability`: su región de WorldGuard (`setProtection(cityId, false)`) y las casas de los jugadores dentro de ella (`CityResidences.open`), con aviso a todo el servidor (`siege.vulnerability.started`: ciudad, minutos). La ciudad sigue En guerra con el asedio ya resuelto: sus Gólems son invulnerables y el principal no reaparece; los secundarios sí (el asedio terminó). Los atacantes pueden saquear porque no hay protección.
+- Al terminar la vulnerabilidad: `setProtection(cityId, true)` y `CityResidences.restore` (cada casa recupera exactamente los flags que tenía), el principal vuelve a reaparecer en su sitio, aviso `siege.vulnerability.ended` y empieza la recuperación con `siege.cooldown-attackers-win`. Si WorldGuard o Residence fallan al apagar o restaurar, se avisa en la consola y el ciclo sigue.
+- Casas de los jugadores durante el saqueo (análisis funcional, apartado 7): se abren todas las regiones de Residence que tocan el territorio de la ciudad, con sus subzonas. Antes se guarda cómo estaba cada flag de `residence.protection-flags` (TRUE, FALSE o sin poner) en memoria y en la tabla `residence_flag_backups` (migración propia del módulo `residence`), y se ponen en TRUE. Al restaurar se devuelve cada flag tal cual y se borran las filas; dueños, miembros y el resto de flags nunca se tocan. Una casa que su dueño borre durante el saqueo se ignora. Si el servidor se apaga en pleno saqueo, la copia sigue en la base de datos y se restaura al arrancar (`ensureProtected`, ver el paso 5.6).
 - Ganan los defensores → `RecoveryService` directamente, con `siege.cooldown-defenders-win`. La protección no se toca.
 - Recuperación: `setState(RECOVERING, SYSTEM)` y temporizador persistente (`recovery:<ciudad>`, tipo `siege-recovery`): sobrevive a un reinicio con el tiempo que le quedaba. Al vencer, si la ciudad sigue En recuperación pasa a Activa (aviso `siege.recovery.ended`) y se puede atacar de nuevo; si un administrador cambió el estado mientras tanto, no se fuerza Activa.
 - El temporizador de vulnerabilidad no es persistente (es parte del asedio, que se cancela al reiniciar; ver el paso 5.6).
@@ -316,16 +321,16 @@ Reglas de los cambios de estado:
 
 - Un administrador pone la ciudad Inactiva o Bloqueada (`CityStateChanged` con causa `ADMIN`), que tienen prioridad:
   - Asedio en curso: se cancela sin vencedor, se detiene el temporizador de ataque, `SiegeCancelled(ciudad, "admin")` y aviso a todo el servidor (`siege.cancelled`).
-  - Vulnerabilidad: se detiene y se restaura la protección de Residence, con el mismo aviso. Sin `SiegeCancelled`: ese asedio ya terminó con vencedor (`SiegeEnded`).
+  - Vulnerabilidad: se detiene y se restaura la protección (región y casas), con el mismo aviso. Sin `SiegeCancelled`: ese asedio ya terminó con vencedor (`SiegeEnded`).
   - Recuperación: se detiene su temporizador, sin aviso; el estado lo decide el administrador.
   - Defensas restauradas: los Gólems muertos reaparecen (ya nada los retiene) y los vivos se curan del todo.
-- Eliminación de una ciudad: `GolemDataParticipant` cancela primero el asedio, la vulnerabilidad o la recuperación (`SiegeCancelled(ciudad, "ciudad eliminada")` si había asedio), sin aviso y sin restaurar la protección (la región ya la borró el participante de Residence).
+- Eliminación de una ciudad: `GolemDataParticipant` cancela primero el asedio, la vulnerabilidad o la recuperación (`SiegeCancelled(ciudad, "ciudad eliminada")` si había asedio), sin aviso y sin restaurar la región (ya la borró su participante). Las casas de los jugadores sí se restauran: siguen existiendo.
 - Reinicio del servidor: ningún asedio ni vulnerabilidad sobrevive. Al arrancar:
-  - Todas las ciudades (salvo las que están en eliminación) recuperan la protección de Residence (`setProtection(true)`). Ojo: esto sobrescribe en cada arranque los flags de `residence.protection-flags` que un administrador hubiera abierto a mano en una región de ciudad.
+  - Todas las ciudades (salvo las que están en eliminación) recuperan la protección: `setProtection(true)` en su región y `CityResidences.restore` para las casas que quedaron abiertas. Ojo: esto quita en cada arranque los flags de `region.siege-open-flags` que un administrador hubiera puesto a mano en una región de ciudad.
   - Una ciudad En guerra pasa a Activa (`setState(ACTIVE, SYSTEM)`), sin vencedor: `SiegeCancelled(ciudad, "reinicio")`, aviso en la consola y Gólems curados.
   - Una ciudad En recuperación sin temporizador pasa a Activa (no se sabe cuánto le quedaba). Con temporizador, sigue con el tiempo que le quedaba.
 - Al apagar el plugin también se restaura la protección de las ciudades vulnerables (primera red de seguridad; si el servidor se cae, lo arregla el arranque).
-- PvP (`PvpBlockListener`, R13): se cancela el daño entre jugadores (golpe, flecha, poción...; el responsable sale del `DamageSource`) si la víctima o el atacante están dentro del territorio de una ciudad En recuperación, con aviso `pvp.recovering` en la action bar del atacante. Hacerse daño a uno mismo no cuenta. Fuera de la recuperación no se toca el PvP (reglas del servidor y de Residence).
+- PvP (`PvpBlockListener`, R13): se cancela el daño entre jugadores (golpe, flecha, poción...; el responsable sale del `DamageSource`) si la víctima o el atacante están dentro del territorio de una ciudad En recuperación, con aviso `pvp.recovering` en la action bar del atacante. Hacerse daño a uno mismo no cuenta. Fuera de la recuperación no se toca el PvP (reglas del servidor, de WorldGuard y de Residence).
 
 ### Comandos (paso 5.7)
 
@@ -344,11 +349,23 @@ Reglas de los cambios de estado:
 - `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
 - `CitizenshipService` (amplía `CitizenLookup`): `getCityOf(uuid)`, `countCitizens(cityId)`, `getCitizens(cityId)`, `hasHadCity(uuid)`; eventos `CitizenJoined` y `CitizenRemoved` (jugador, ciudad y motivo). Asignar y quitar ciudad no está en la API.
 - `SiegeService`: `isUnderSiege(cityId)`; eventos `SiegeStarted` (ciudad, primer atacante), `SiegeEnded` (ciudad, `Result`: `ATTACKERS_WIN | DEFENDERS_WIN`) y `SiegeCancelled` (ciudad, motivo).
-- `ResidenceAdapter`: `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)`, `hasRegion(cityId)` (para verificar la eliminación), `addMember(cityId, playerId)` y `removeMember(cityId, playerId)` (paso 4.5, métodos `default`). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`) es propio de la integración, que solo depende de core.
-  - `ResidenceAdapterImpl` (paso 2.2b) es la única clase que importa la API de Residence. La región de cada ciudad se llama `citycore-<id de la ciudad>` (el id no cambia; el nombre de la ciudad sí podría), su dueño son las tierras del servidor de Residence, se crea en modo admin (sin límites de jugador ni cobro) y ocupa toda la altura del mundo. `setProtection` pone los flags de `residence.protection-flags` en `FALSE` (protegido) o `TRUE` (abierto a todos).
-  - `plugin.yml` declara `softdepend: [Residence]`. Si Residence no está instalado se usa `PendingResidenceAdapter` (regiones solo en memoria y consola; los territorios no protegen nada) y se avisa al arrancar.
-  - Al arrancar, a cada ciudad con territorio y sin región en Residence se le crea la región con su territorio (por ejemplo, las creadas con el adaptador provisional). El territorio es la fuente de verdad.
-  - **Miembros (paso 4.5, resuelve el pendiente de SYS-02):** con Residence real, solo los admins podían construir dentro de una ciudad. `addMember` da al jugador, en la región de la ciudad, los flags de `residence.member-flags` (`setPlayerFlag` a `TRUE`; Residence convierte el nombre del jugador a su UUID por dentro); `removeMember` le quita todos sus flags de jugador en la región (solo CityCore se los da). Si la región ya no existe, `removeMember` cuenta como hecho, como `deleteRegion`. Al borrar la región, sus miembros se van con ella. SYS-02 decide cuándo llamarlos (al entrar o salir de una ciudad).
+- `CityRegionAdapter` (módulo `region`; antes `ResidenceAdapter`): `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)`, `hasRegion(cityId)` (para verificar la eliminación), `addMember(cityId, playerId)` y `removeMember(cityId, playerId)` (paso 4.5, métodos `default`). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`, con `contains` e `intersects`) es propio de las integraciones, que no dependen de cities.
+  - **Por qué WorldGuard y no Residence (decisión del equipo):** con la región de la ciudad en Residence, los jugadores no podían crear sus propias regiones dentro (Residence no deja que dos regiones se pisen), y las subzonas se quieren dejar libres para que los jugadores las alquilen. WorldGuard queda solo para la administración de las ciudades; Residence, para los jugadores.
+  - `WorldGuardRegionAdapter` es la única clase que importa la API de WorldGuard. La región de cada ciudad se llama `citycore-<id de la ciudad>` (el id no cambia; el nombre de la ciudad sí podría) y ocupa toda la altura del mundo. En WorldGuard, dentro de una región solo sus miembros pueden construir y usar cosas; los ciudadanos son sus miembros (`getMembers().addPlayer(uuid)`). Ampliar crea una región nueva con el mismo nombre, le copia miembros y flags (`copyFrom`) y la sustituye. `setProtection(false)` pone en `ALLOW` los flags de `region.siege-open-flags` (cualquiera construye y abre cofres) y `setProtection(true)` los quita (vuelve a "solo miembros"). Si WorldGuard lanza un error, se escribe completo en la consola y se devuelve `false`.
+  - `plugin.yml` declara `softdepend: [WorldGuard, Residence]`. Si WorldGuard no está instalado se usa `PendingRegionAdapter` (regiones solo en memoria y consola; los territorios no protegen nada) y se avisa al arrancar.
+  - Al arrancar, a cada ciudad con territorio y sin región en WorldGuard se le crea la región con su territorio (por ejemplo, las creadas antes de usar WorldGuard). El territorio es la fuente de verdad.
+- `CityResidences` (módulo `residence`): `findCut(bounds)` (nombre de una región de Residence que el rectángulo dejaría a medias, para SYS-01), `open(cityId)` y `restore(cityId)` (saqueo, SYS-04; ver el paso 5.5). Sin Residence instalado se registra `CityResidences.NONE`, que no hace nada. Se registra en `onLoad` para que SYS-01 lo encuentre aunque se active antes.
+  - `CityResidencesImpl` y `ResidenceClaimListener` son las únicas clases que importan la API de Residence.
+  - Al arrancar se borran las regiones de Residence llamadas `citycore-*` que CityCore creaba antes para las ciudades (ahora van en WorldGuard).
+
+### Regiones de Residence de los jugadores
+
+- Las crean los jugadores con los comandos de Residence. `ResidenceClaimListener` cancela, con un mensaje, crear una región, ampliarla (`ResidenceSizeChangeEvent`) o añadirle un área (`ResidenceAreaAddEvent`) si no queda **entera dentro de una ciudad** (`residence.outside-city`) o si esa ciudad **no es la del jugador** (`residence.not-citizen`). Fuera de las ciudades no se pueden crear.
+- Comprobación: las cuatro esquinas del rectángulo deben estar en la misma ciudad (`TerritoryService.getCityAt`); como los territorios son rectángulos que no se solapan, eso basta.
+- Las subzonas no se comprueban: van siempre dentro de su región, que ya está dentro de la ciudad.
+- Alquilar una región o subzona (`ResidenceRentEvent` con `RENT`): solo los ciudadanos de la ciudad donde está (`residence.rent-not-citizen`). Decisión del equipo, por ahora: WorldGuard no dejaría construir a alguien de fuera aunque pagara el alquiler.
+- Sin restricciones: el permiso `citycore.admin.residence` (OP por defecto), el modo admin de Residence y la consola.
+- Al eliminar una ciudad, las regiones de Residence de sus jugadores no se borran: son suyas.
 
 ## Configuración
 
@@ -365,8 +382,8 @@ Reglas de los cambios de estado:
 | `territory.outline.show-on-change` | Mostrar el borde con partículas al crear y expandir | true |
 | `territory.outline.duration` | Segundos que se ve el borde | 10 (provisional) |
 | `territory.outline.spacing` | Bloques entre partículas del borde | 2 (provisional) |
-| `residence.protection-flags` | Flags de Residence que se abren al quitar la protección de una ciudad y se cierran al ponerla | build, destroy, use, container (provisional) |
-| `residence.member-flags` | Flags que recibe cada ciudadano en la región de su ciudad (se le quitan al salir) | build, destroy, use, container (provisional) |
+| `region.siege-open-flags` | Flags de WorldGuard que se ponen en `allow` para todos en la región de la ciudad durante el saqueo | build, interact, chest-access, use (provisional) |
+| `residence.protection-flags` | Flags de Residence que se abren (TRUE) en las casas de los jugadores de la ciudad durante el saqueo; al terminar recuperan su valor original | build, destroy, use, container (provisional) |
 | `expansion.max-per-command` | Máximo de bloques por `/cc expand` | [definir] |
 | `expansion.price-per-block` | Precio por bloque de superficie nueva | 8 (provisional) |
 | `jp.notice-cooldown` | Segundos entre avisos de "no tienes JP" a un mismo jugador | 3 (provisional) |
@@ -396,7 +413,7 @@ Efectos de la especialización, habilidades de los Gólems, saqueo, recompensas 
 ## Orden de implementación
 
 1. core: módulos, config, storage, comandos, temporizadores.
-2. cities, territorio y `ResidenceAdapter`, con economy y progression como stubs.
+2. cities, territorio y la región de la ciudad (`CityRegionAdapter`, antes `ResidenceAdapter`), con economy y progression como stubs.
 3. jp.
 4. citizenship (depende de jp).
 5. security.

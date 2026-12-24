@@ -20,16 +20,16 @@ import com.mineglicht.citycore.cities.territory.api.Territory;
 import com.mineglicht.citycore.cities.territory.api.events.TerritoryExpanded;
 import com.mineglicht.citycore.economy.api.ChargeResult;
 import com.mineglicht.citycore.economy.api.EconomyService;
-import com.mineglicht.citycore.integration.residence.ResidenceAdapter;
+import com.mineglicht.citycore.integration.region.CityRegionAdapter;
 import com.mineglicht.citycore.progression.api.CityLevelService;
 
 /**
- * Expansión del territorio: validar → cobrar → ampliar la región de Residence →
- * guardar el territorio nuevo. Si Residence falla, se devuelve el cobro y el
+ * Expansión del territorio: validar → cobrar → ampliar la región de la ciudad →
+ * guardar el territorio nuevo. Si la región falla, se devuelve el cobro y el
  * territorio no cambia.
  *
  * Una expansión a la vez por ciudad: todo el proceso ocurre seguido en el hilo
- * principal (economía y Residence responden al momento), así que dos expansiones
+ * principal (economía y región responden al momento), así que dos expansiones
  * nunca se mezclan y no hace falta una cola. Si algún día el cobro pasara a ser
  * asíncrono, habría que añadirla.
  */
@@ -43,7 +43,7 @@ public class ExpansionService {
     private final TerritoryServiceImpl territories;
     private final CityLevelService levels;
     private final EconomyService economy;
-    private final ResidenceAdapter residence;
+    private final CityRegionAdapter regions;
     private final IntSupplier maxPerCommand;
     private final DoubleSupplier pricePerBlock;
     private final Consumer<Event> events;
@@ -51,13 +51,13 @@ public class ExpansionService {
 
     /** Los valores de config.yml (expansion.*) se leen en cada uso. */
     public ExpansionService(CityService cities, TerritoryServiceImpl territories, CityLevelService levels,
-                            EconomyService economy, ResidenceAdapter residence, IntSupplier maxPerCommand,
+                            EconomyService economy, CityRegionAdapter regions, IntSupplier maxPerCommand,
                             DoubleSupplier pricePerBlock, Consumer<Event> events, Logger logger) {
         this.cities = cities;
         this.territories = territories;
         this.levels = levels;
         this.economy = economy;
-        this.residence = residence;
+        this.regions = regions;
         this.maxPerCommand = maxPerCommand;
         this.pricePerBlock = pricePerBlock;
         this.events = events;
@@ -94,7 +94,7 @@ public class ExpansionService {
         String reason = "expansión de " + city.name() + ": " + blocks + " bloques al " + direction.getDisplayName();
         charge(cityId, cost, reason);
 
-        // 5. Residence. Si falla, se devuelve el cobro y el territorio queda como estaba.
+        // 5. Región de la ciudad (WorldGuard). Si falla, se devuelve el cobro y el territorio queda como estaba.
         if (!resizeRegion(cityId, after)) {
             refund(cityId, cost, city.name());
             throw new CityException("expand.region-failed");
@@ -134,9 +134,9 @@ public class ExpansionService {
 
     private boolean resizeRegion(UUID cityId, Territory territory) {
         try {
-            return residence.resizeRegion(cityId, TerritoryRegions.toBounds(territory));
+            return regions.resizeRegion(cityId, TerritoryRegions.toBounds(territory));
         } catch (RuntimeException e) {
-            logger.log(Level.WARNING, "Residence falló al ampliar la región de " + cityId, e);
+            logger.log(Level.WARNING, "Falló al ampliar la región de " + cityId, e);
             return false;
         }
     }
@@ -147,7 +147,7 @@ public class ExpansionService {
         } catch (RuntimeException e) {
             // No debería pasar; queda en la consola para devolverlo a mano.
             logger.log(Level.SEVERE, "No se pudo devolver " + cost + " GLICHTCOINS a " + cityName
-                    + " tras fallar Residence. Devuélvelos a mano.", e);
+                    + " tras fallar la región. Devuélvelos a mano.", e);
         }
     }
 

@@ -38,7 +38,7 @@ import com.mineglicht.citycore.cities.territory.internal.TerritoryServiceImpl;
 import com.mineglicht.citycore.core.storage.AsyncSaver;
 import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
-import com.mineglicht.citycore.integration.residence.PendingResidenceAdapter;
+import com.mineglicht.citycore.integration.region.PendingRegionAdapter;
 
 class CityServiceImplTest {
 
@@ -57,7 +57,7 @@ class CityServiceImplTest {
     private DatabaseProvider database;
     private final CityRepository repository = new CityRepository();
     private final TerritoryRepository territoryRepository = new TerritoryRepository();
-    private final PendingResidenceAdapter residence = new PendingResidenceAdapter(LOGGER);
+    private final PendingRegionAdapter residence = new PendingRegionAdapter(LOGGER);
     private final List<Event> events = new ArrayList<>();
 
     /** Valores de config.yml que la prueba puede cambiar. */
@@ -348,9 +348,9 @@ class CityServiceImplTest {
 
     @Test
     void siResidenceFallaNoSeCreaLaCiudad() {
-        PendingResidenceAdapter failing = new PendingResidenceAdapter(LOGGER) {
+        PendingRegionAdapter failing = new PendingRegionAdapter(LOGGER) {
             @Override
-            public boolean createRegion(UUID cityId, com.mineglicht.citycore.integration.residence.RegionBounds b) {
+            public boolean createRegion(UUID cityId, com.mineglicht.citycore.integration.region.RegionBounds b) {
                 return false;
             }
         };

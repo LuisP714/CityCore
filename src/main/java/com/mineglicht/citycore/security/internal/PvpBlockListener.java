@@ -21,7 +21,7 @@ import com.mineglicht.citycore.core.message.MessageService;
  * Se cancela el daño entre jugadores (golpe, flecha, poción...) si la víctima o el
  * atacante están dentro del territorio de una ciudad En recuperación: así nadie
  * dispara desde fuera a quien está dentro, ni al revés. Fuera de la recuperación no
- * se toca el PvP (siguen las reglas del servidor y de Residence).
+ * se toca el PvP (siguen las reglas del servidor, de WorldGuard y de Residence).
  */
 public class PvpBlockListener implements Listener {
 

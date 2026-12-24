@@ -31,7 +31,7 @@ import net.kyori.adventure.text.Component;
  *
  * El daño sin jugador responsable ya lo cancela GolemManager. SYS-04 tiene la última
  * palabra sobre sus Gólems: si el golpe cuenta, se permite aunque otro plugin (por
- * ejemplo, la protección de Residence) lo hubiera cancelado. Solo afecta a golpes de
+ * ejemplo, la protección de WorldGuard) lo hubiera cancelado. Solo afecta a golpes de
  * jugadores a nuestros Gólems.
  */
 public class AttackListener implements Listener {

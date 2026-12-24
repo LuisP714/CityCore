@@ -91,7 +91,7 @@ city:
   duplicate: "<prefix><dark_purple>Ya existe una ciudad con ese nombre (clave '<light_purple><key></light_purple>')."
   # <limit>
   limit: "<prefix><dark_purple>Se alcanzó el máximo de ciudades (<light_purple><limit></light_purple>, cities.max-cities)."
-  region-failed: "<prefix><dark_purple>Residence no pudo crear la región: la ciudad no se ha creado."
+  region-failed: "<prefix><dark_purple>WorldGuard no pudo crear la región: la ciudad no se ha creado."
 
 # Nombre de ciudad y especialización: <max>
 name:
@@ -110,6 +110,17 @@ territory:
   conflict: "<prefix><dark_purple>El territorio choca con el de <light_purple><city></light_purple>."
   # <city>, <gap>
   conflict-gap: "<prefix><dark_purple>El territorio choca con el de <light_purple><city></light_purple> (deben quedar al menos <light_purple><gap></light_purple> bloques libres entre ambos)."
+  # El territorio dejaría una región de Residence a medias (parte dentro, parte fuera): <residence>
+  residence-cut: "<prefix><dark_purple>El territorio cortaría la región de Residence <light_purple><residence></light_purple>: debe quedar entera dentro o entera fuera."
+
+# Regiones de Residence de los jugadores (solo dentro de su propia ciudad).
+residence:
+  # Al crear o ampliar una región que no queda entera dentro de una ciudad.
+  outside-city: "<prefix><dark_purple>Las regiones de Residence solo se pueden crear enteras dentro de tu ciudad."
+  # Al crear o ampliar una región dentro de una ciudad que no es la del jugador: <city>
+  not-citizen: "<prefix><dark_purple>Solo los ciudadanos de <light_purple><city></light_purple> pueden crear regiones en su territorio."
+  # Al alquilar una región o subzona de una ciudad que no es la del jugador: <city>
+  rent-not-citizen: "<prefix><dark_purple>Solo los ciudadanos de <light_purple><city></light_purple> pueden alquilar en su territorio."
 
 # /cc create: <city>, <key>, <spawn>
 create:
@@ -199,7 +210,7 @@ expand:
   # <cost>
   insufficient-funds: "<prefix><dark_purple>El fondo de la ciudad no tiene suficientes GLICHTCOINS (cuesta <light_purple><cost></light_purple>)."
   charge-error: "<prefix><dark_purple>No se pudo cobrar la expansión: inténtalo más tarde."
-  region-failed: "<prefix><dark_purple>Residence no pudo ampliar la región: no se ha cobrado nada y el territorio sigue igual."
+  region-failed: "<prefix><dark_purple>WorldGuard no pudo ampliar la región: no se ha cobrado nada y el territorio sigue igual."
   # <city>, <blocks>, <direction>, <cost>, <territory>
   success: "<prefix><aqua><city></aqua><light_purple> se amplió <aqua><blocks></aqua> bloques al <aqua><direction></aqua> por <aqua><cost> GLICHTCOINS</aqua>.<newline><dark_gray>Territorio: <light_purple><territory>"
 

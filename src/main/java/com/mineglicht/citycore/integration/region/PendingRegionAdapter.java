@@ -1,4 +1,4 @@
-package com.mineglicht.citycore.integration.residence;
+package com.mineglicht.citycore.integration.region;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -8,41 +8,40 @@ import java.util.UUID;
 import java.util.logging.Logger;
 
 /**
- * PROVISIONAL: adaptador mientras Residence no está integrado (falta su .jar).
+ * Adaptador de respaldo si WorldGuard no está instalado.
  *
  * No crea nada en el mundo: recuerda las regiones en memoria y anota cada
  * operación en la consola, para poder probar ciudades, territorio y expansión.
  * Los territorios NO protegen nada mientras se use este adaptador.
- * Se sustituirá por ResidenceAdapterImpl.
  */
-public class PendingResidenceAdapter implements ResidenceAdapter {
+public class PendingRegionAdapter implements CityRegionAdapter {
 
     private final Logger logger;
     private final Map<UUID, RegionBounds> regions = new HashMap<>();
     /** Ciudad → jugadores con permisos de miembro en su región. */
     private final Map<UUID, Set<UUID>> members = new HashMap<>();
 
-    public PendingResidenceAdapter(Logger logger) {
+    public PendingRegionAdapter(Logger logger) {
         this.logger = logger;
     }
 
     @Override
     public boolean createRegion(UUID cityId, RegionBounds bounds) {
         if (regions.putIfAbsent(cityId, bounds) != null) {
-            logger.warning("[Residence (provisional)] La ciudad " + cityId + " ya tiene región.");
+            logger.warning("[Región (provisional)] La ciudad " + cityId + " ya tiene región.");
             return false;
         }
-        log("Región creada para " + cityId + ": " + describe(bounds));
+        log("Región creada para " + cityId + ": " + bounds.describe());
         return true;
     }
 
     @Override
     public boolean resizeRegion(UUID cityId, RegionBounds bounds) {
         if (regions.replace(cityId, bounds) == null) {
-            logger.warning("[Residence (provisional)] La ciudad " + cityId + " no tiene región que cambiar.");
+            logger.warning("[Región (provisional)] La ciudad " + cityId + " no tiene región que cambiar.");
             return false;
         }
-        log("Región de " + cityId + " cambiada a " + describe(bounds));
+        log("Región de " + cityId + " cambiada a " + bounds.describe());
         return true;
     }
 
@@ -50,7 +49,7 @@ public class PendingResidenceAdapter implements ResidenceAdapter {
     public boolean deleteRegion(UUID cityId) {
         // Borrar algo que no existe cuenta como hecho: el resultado es el mismo (no hay región).
         regions.remove(cityId);
-        members.remove(cityId); // los miembros se van con la región, como en Residence
+        members.remove(cityId); // los miembros se van con la región, como en WorldGuard
         log("Región de " + cityId + " borrada.");
         return true;
     }
@@ -72,7 +71,7 @@ public class PendingResidenceAdapter implements ResidenceAdapter {
     @Override
     public boolean addMember(UUID cityId, UUID playerId) {
         if (!regions.containsKey(cityId)) {
-            logger.warning("[Residence (provisional)] La ciudad " + cityId + " no tiene región: no se añadió a "
+            logger.warning("[Región (provisional)] La ciudad " + cityId + " no tiene región: no se añadió a "
                     + playerId + ".");
             return false;
         }
@@ -98,10 +97,6 @@ public class PendingResidenceAdapter implements ResidenceAdapter {
     }
 
     private void log(String message) {
-        logger.info("[Residence (provisional)] " + message);
-    }
-
-    private static String describe(RegionBounds b) {
-        return b.world() + " x " + b.minX() + ".." + b.maxX() + ", z " + b.minZ() + ".." + b.maxZ();
+        logger.info("[Región (provisional)] " + message);
     }
 }

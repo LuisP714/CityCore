@@ -52,18 +52,26 @@ com.mineglicht.citycore
 │           ├── OverlapValidator          intersección de rectángulos y distancia mínima
 │           ├── DirectionResolver         yaw → norte/sur/este/oeste
 │           ├── SizeLimits                tamaño máximo por nivel
-│           ├── TerritoryRegions          territorio → región de Residence (idénticos)
+│           ├── TerritoryRegions          territorio → región de la ciudad en WorldGuard (idénticos)
 │           ├── TerritoryOutline          borde con partículas (solo para quien ejecuta el comando)
-│           └── ExpansionService          validar → cobrar → aplicar → devolver si falla Residence
+│           └── ExpansionService          validar → cobrar → aplicar → devolver si falla la región
 │                                         (una a la vez por ciudad: todo ocurre seguido en el hilo principal, sin cola)
 │
-├── integration/residence/
-│   ├── ResidenceAdapter                  interfaz propia (+ RegionBounds: rectángulo de la región);
-│   │                                     addMember/removeMember para los ciudadanos (residence.member-flags)
-│   ├── ResidenceModule                   registra el adaptador
-│   ├── PendingResidenceAdapter           si Residence no está instalado: solo en memoria y consola
-│   ├── ResidenceAdapterImpl              Residence 5.1.4.1 real (región citycore-<id>, flags de protección)
-│   └── ResidenceDataParticipant          borra regiones al eliminar ciudad
+├── integration/region/                   región de cada ciudad (WorldGuard, solo administración)
+│   ├── CityRegionAdapter                 interfaz propia (antes ResidenceAdapter); addMember/removeMember para los ciudadanos
+│   ├── RegionBounds                      rectángulo de una región (contains, intersects)
+│   ├── RegionModule                      registra el adaptador
+│   ├── PendingRegionAdapter              si WorldGuard no está instalado: solo en memoria y consola
+│   ├── WorldGuardRegionAdapter           WorldGuard real (región citycore-<id>, ciudadanos como miembros, flags del saqueo)
+│   └── RegionDataParticipant             borra la región al eliminar ciudad
+│
+├── integration/residence/                regiones de Residence de los jugadores (casas, subzonas, alquileres)
+│   ├── CityResidences                    interfaz: findCut (SYS-01), open/restore (saqueo, SYS-04); NONE sin Residence
+│   ├── CityResidencesImpl                Residence 5.1.4.1: abre las casas de una ciudad y les devuelve sus flags;
+│   │                                     borra las regiones citycore-* antiguas al arrancar
+│   ├── ResidenceFlagBackup               tabla residence_flag_backups (flags de antes del saqueo)
+│   ├── ResidenceClaimListener            solo regiones enteras dentro de la propia ciudad; alquilar solo ciudadanos
+│   └── ResidenceModule                   registra CityResidences (onLoad) y el listener; depende de cities
 │
 ├── economy/                              SYS-05 (stub)
 │   ├── api/ EconomyService, ChargeResult
@@ -84,7 +92,7 @@ com.mineglicht.citycore
 │       ├── CitySelectionListener         cuándo se abre/reabre la GUI (al conectarse, al desbloquear, al cerrarla, al haber plaza)
 │       ├── JoinRequirementValidator      puede elegir = nunca tuvo ciudad + selección desbloqueada (JP mínimos, no se gastan)
 │       ├── commands/CitizenCommand       /cc citizen [jugador | set <jugador> <ciudad> | remove <jugador>]
-│       ├── CitizenRegionSync             ciudadanos como miembros de la región de Residence (al entrar/salir y al arrancar)
+│       ├── CitizenRegionSync             ciudadanos como miembros de la región de la ciudad (al entrar/salir y al arrancar)
 │       ├── CitizenshipDataParticipant    al eliminar una ciudad, sus ciudadanos quedan sin ciudad
 │       ├── InitialPhaseManager           quién está en fase inicial; quita residence.create a quien no tiene ciudad
 │       ├── InitialPhaseListener          Nether/End, profundidad, permiso de regiones al conectarse y al cambiar de ciudad
@@ -107,7 +115,7 @@ com.mineglicht.citycore
 └── security/                             SYS-04
     ├── api/ SiegeService, events/ SiegeStarted, SiegeEnded (con el enum Result), SiegeCancelled
     └── internal/
-        ├── SecurityModule                depende de cities y residence; comprueba las duraciones siege.*
+        ├── SecurityModule                depende de cities, region y residence; comprueba las duraciones siege.*
         ├── golem/ GolemManager (crear los que faltan, correa, solo daño de jugadores, reaparecer, huérfanos),
         │          GolemFactory (entidad con PDC, tipo y vida de config, círculo de secundarios),
         │          GolemRepository (tabla security_golems), GolemDataParticipant (al eliminar la ciudad)
@@ -115,7 +123,7 @@ com.mineglicht.citycore
         │          SiegeStateMachine (asedios en curso, un solo final), AttackListener (qué golpe de jugador cuenta: decide())
         ├── commands/ SiegeCommand (/cc siege [ciudad]: fase y tiempo restante),
         │          GolemCommand (/cc golems <ciudad> [move | respawn]: lista, recolocar y reaparecer)
-        ├── VulnerabilityService          protección de Residence apagada tras ganar los atacantes; el principal espera
+        ├── VulnerabilityService          región y casas abiertas tras ganar los atacantes (se restauran después); el principal espera
         ├── RecoveryService               cooldown según quién gane
         └── PvpBlockListener              PvP bloqueado si la víctima o el atacante están en una ciudad En recuperación
 ```

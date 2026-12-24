@@ -4,11 +4,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-import com.mineglicht.citycore.integration.residence.RegionBounds;
-import com.mineglicht.citycore.integration.residence.ResidenceAdapter;
+import com.mineglicht.citycore.integration.region.RegionBounds;
+import com.mineglicht.citycore.integration.region.CityRegionAdapter;
 
-/** ResidenceAdapter falso para las pruebas de security: solo apunta la protección de cada ciudad. */
-public class FakeResidence implements ResidenceAdapter {
+/** CityRegionAdapter falso para las pruebas de security: solo apunta la protección de cada ciudad. */
+public class FakeRegion implements CityRegionAdapter {
 
     /** Última protección pedida para cada ciudad (sin entrada: nunca se tocó). */
     public final Map<UUID, Boolean> protection = new HashMap<>();

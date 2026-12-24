@@ -18,6 +18,7 @@ import com.mineglicht.citycore.cities.territory.api.Territory;
 import com.mineglicht.citycore.cities.territory.api.TerritoryService;
 import com.mineglicht.citycore.core.storage.AsyncSaver;
 import com.mineglicht.citycore.core.storage.DatabaseProvider.SqlAction;
+import com.mineglicht.citycore.integration.region.RegionBounds;
 
 /**
  * Territorios en memoria; se guardan con el AsyncSaver (solo los que cambian).
@@ -34,19 +35,33 @@ public class TerritoryServiceImpl implements TerritoryService, AsyncSaver.SavePa
     private final IntSupplier minDistance;
     private final IntSupplier initialWidth;
     private final IntSupplier initialLength;
+    private final Function<RegionBounds, Optional<String>> residenceCut;
 
     private final Map<UUID, Territory> territories = new HashMap<>();
     private final Set<UUID> dirty = new LinkedHashSet<>();
     private List<UUID> lastSnapshot = List.of();
 
-    /** Los valores de config.yml se leen en cada uso (sirve /cc reload). */
+    /** Sin comprobar regiones de Residence (para las pruebas). */
     public TerritoryServiceImpl(TerritoryRepository repository, SizeLimits limits, IntSupplier minDistance,
                                 IntSupplier initialWidth, IntSupplier initialLength) {
+        this(repository, limits, minDistance, initialWidth, initialLength, bounds -> Optional.empty());
+    }
+
+    /**
+     * Los valores de config.yml se leen en cada uso (sirve /cc reload).
+     *
+     * @param residenceCut nombre de una región de Residence de jugador que un territorio dejaría
+     *                     a medias (parte dentro, parte fuera), o vacío si no corta ninguna
+     */
+    public TerritoryServiceImpl(TerritoryRepository repository, SizeLimits limits, IntSupplier minDistance,
+                                IntSupplier initialWidth, IntSupplier initialLength,
+                                Function<RegionBounds, Optional<String>> residenceCut) {
         this.repository = repository;
         this.limits = limits;
         this.minDistance = minDistance;
         this.initialWidth = initialWidth;
         this.initialLength = initialLength;
+        this.residenceCut = residenceCut;
     }
 
     public void load(Collection<TerritoryRepository.Row> rows) {
@@ -96,6 +111,11 @@ public class TerritoryServiceImpl implements TerritoryService, AsyncSaver.SavePa
             throw gap > 0
                     ? new CityException("territory.conflict-gap", "city", nameOf.apply(other), "gap", gap)
                     : new CityException("territory.conflict", "city", nameOf.apply(other));
+        });
+        // Las regiones de Residence de los jugadores deben quedar enteras dentro de una ciudad:
+        // un territorio que deje una a medias no se permite.
+        residenceCut.apply(TerritoryRegions.toBounds(candidate)).ifPresent(residence -> {
+            throw new CityException("territory.residence-cut", "residence", residence);
         });
     }
 
