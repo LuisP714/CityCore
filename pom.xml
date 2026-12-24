@@ -23,6 +23,11 @@
             <id>papermc</id>
             <url>https://repo.papermc.io/repository/maven-public/</url>
         </repository>
+        <!-- WorldGuard y WorldEdit (repositorio público de EngineHub) -->
+        <repository>
+            <id>enginehub</id>
+            <url>https://maven.enginehub.org/repo/</url>
+        </repository>
     </repositories>
 
     <dependencies>
@@ -42,6 +47,16 @@
             <groupId>com.bekvon.bukkit</groupId>
             <artifactId>residence</artifactId>
             <version>5.1.4.1</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- WorldGuard: protege el territorio de cada ciudad (región citycore-<id>).
+             Se descarga solo del repositorio de EngineHub. "provided": en el servidor
+             lo aportan los plugins WorldGuard y WorldEdit, no entra en nuestro .jar. -->
+        <dependency>
+            <groupId>com.sk89q.worldguard</groupId>
+            <artifactId>worldguard-bukkit</artifactId>
+            <version>7.0.20</version>
             <scope>provided</scope>
         </dependency>
 

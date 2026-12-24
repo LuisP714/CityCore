@@ -29,7 +29,7 @@ import com.mineglicht.citycore.cities.api.events.CityStateChanged;
 import com.mineglicht.citycore.cities.territory.api.Territory;
 import com.mineglicht.citycore.cities.territory.internal.TerritoryRegions;
 import com.mineglicht.citycore.cities.territory.internal.TerritoryServiceImpl;
-import com.mineglicht.citycore.integration.residence.ResidenceAdapter;
+import com.mineglicht.citycore.integration.region.CityRegionAdapter;
 import com.mineglicht.citycore.progression.api.CityLevelService;
 import com.mineglicht.citycore.core.storage.AsyncSaver;
 import com.mineglicht.citycore.core.storage.DatabaseProvider.SqlAction;
@@ -46,7 +46,7 @@ public class CityServiceImpl implements CityService, AsyncSaver.SaveParticipant 
     private final CapacityManager capacity;
     private final IntSupplier maxCities;
     private final TerritoryServiceImpl territories;
-    private final ResidenceAdapter residence;
+    private final CityRegionAdapter regions;
     private final CityLevelService levels;
     private final Consumer<Event> events;
     private final Supplier<Instant> clock;
@@ -63,13 +63,13 @@ public class CityServiceImpl implements CityService, AsyncSaver.SaveParticipant 
      * @param events    lanza un evento de Bukkit (en el plugin, PluginManager::callEvent)
      */
     public CityServiceImpl(CityRepository repository, CapacityManager capacity, IntSupplier maxCities,
-                           TerritoryServiceImpl territories, ResidenceAdapter residence, CityLevelService levels,
+                           TerritoryServiceImpl territories, CityRegionAdapter regions, CityLevelService levels,
                            Consumer<Event> events, Supplier<Instant> clock) {
         this.repository = repository;
         this.capacity = capacity;
         this.maxCities = maxCities;
         this.territories = territories;
-        this.residence = residence;
+        this.regions = regions;
         this.levels = levels;
         this.events = events;
         this.clock = clock;
@@ -156,7 +156,7 @@ public class CityServiceImpl implements CityService, AsyncSaver.SaveParticipant 
 
     /**
      * Crea una ciudad Activa con su territorio inicial centrado en center, que
-     * también es su spawn. Orden: validar todo → crear la región de Residence →
+     * también es su spawn. Orden: validar todo → crear la región de la ciudad →
      * guardar la ciudad. Si algo falla, no queda nada creado (lanza CityException).
      */
     public City createCity(String rawName, CityLocation center) {
@@ -214,7 +214,7 @@ public class CityServiceImpl implements CityService, AsyncSaver.SaveParticipant 
         }
         byKey.remove(city.key());
         dirty.add(cityId);
-        territories.remove(cityId); // el territorio es parte de la ciudad (la región la borra Residence)
+        territories.remove(cityId); // el territorio es parte de la ciudad (la región la borra su participante)
         events.accept(new CityDeleted(cityId, city.name()));
     }
 
@@ -227,7 +227,7 @@ public class CityServiceImpl implements CityService, AsyncSaver.SaveParticipant 
     private void createRegion(UUID cityId, Territory territory) {
         boolean created;
         try {
-            created = residence.createRegion(cityId, TerritoryRegions.toBounds(territory));
+            created = regions.createRegion(cityId, TerritoryRegions.toBounds(territory));
         } catch (RuntimeException e) {
             created = false;
         }

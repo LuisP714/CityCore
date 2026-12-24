@@ -29,7 +29,7 @@ import com.mineglicht.citycore.cities.territory.internal.TerritoryRepository;
 import com.mineglicht.citycore.cities.territory.internal.TerritoryServiceImpl;
 import com.mineglicht.citycore.core.deletion.CityDataParticipant;
 import com.mineglicht.citycore.core.deletion.CityDataRegistry;
-import com.mineglicht.citycore.integration.residence.PendingResidenceAdapter;
+import com.mineglicht.citycore.integration.region.PendingRegionAdapter;
 
 class CityDeletionCoordinatorTest {
 
@@ -52,7 +52,7 @@ class CityDeletionCoordinatorTest {
         territories = new TerritoryServiceImpl(new TerritoryRepository(), new SizeLimits(() -> sizes),
                 () -> 0, () -> 50, () -> 50);
         cities = new CityServiceImpl(new CityRepository(), capacity, () -> 4, territories,
-                new PendingResidenceAdapter(LOGGER), cityId -> 1, events::add, Instant::now);
+                new PendingRegionAdapter(LOGGER), cityId -> 1, events::add, Instant::now);
         // En las pruebas el "hilo principal" ejecuta al momento; tiempo límite corto.
         coordinator = new CityDeletionCoordinator(cities, registry, Runnable::run,
                 () -> Duration.ofMillis(200), LOGGER);

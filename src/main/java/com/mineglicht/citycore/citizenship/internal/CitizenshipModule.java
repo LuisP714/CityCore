@@ -18,7 +18,7 @@ import com.mineglicht.citycore.citizenship.internal.commands.CitizenCommand;
 import com.mineglicht.citycore.core.admin.AuditLog;
 import com.mineglicht.citycore.core.command.CommandRegistry;
 import com.mineglicht.citycore.core.deletion.CityDataRegistry;
-import com.mineglicht.citycore.integration.residence.ResidenceAdapter;
+import com.mineglicht.citycore.integration.region.CityRegionAdapter;
 import com.mineglicht.citycore.core.config.ConfigManager;
 import com.mineglicht.citycore.core.message.MessageService;
 import com.mineglicht.citycore.core.module.CityModule;
@@ -61,8 +61,8 @@ public class CitizenshipModule implements CityModule {
     @Override
     public Set<String> getDependencies() {
         // Por id y no por clase: un módulo no importa el internal de otro.
-        // jp: requisito de JP para entrar (paso 4.3). residence: miembros de la región (paso 4.5).
-        return Set.of("cities", "jp", "residence");
+        // jp: requisito de JP para entrar (paso 4.3). region: miembros de la región de la ciudad (paso 4.5).
+        return Set.of("cities", "jp", "region");
     }
 
     @Override
@@ -105,9 +105,9 @@ public class CitizenshipModule implements CityModule {
         CitySelectionListener selection = new CitySelectionListener(gui, validator, messages, plugin);
         pluginManager.registerEvents(selection, plugin);
 
-        // Residence y eliminación (paso 4.5): ciudadanos como miembros de la región de su ciudad,
+        // Región y eliminación (paso 4.5): ciudadanos como miembros de la región de su ciudad,
         // y al eliminar una ciudad sus ciudadanos quedan sin ciudad.
-        CitizenRegionSync regions = new CitizenRegionSync(services.get(ResidenceAdapter.class), citizenship, logger);
+        CitizenRegionSync regions = new CitizenRegionSync(services.get(CityRegionAdapter.class), citizenship, logger);
         pluginManager.registerEvents(regions, plugin);
         regions.syncAll();
         services.get(CityDataRegistry.class).register(new CitizenshipDataParticipant(citizenship, cities,

@@ -202,7 +202,7 @@ public class SiegeManager implements SiegeService, Listener {
     /**
      * Cancela sin vencedor el asedio, la vulnerabilidad y la recuperación de una ciudad.
      * No cambia el estado (eso lo hizo quien canceló). Si había asedio o vulnerabilidad, se
-     * restauran las defensas: protección de Residence y Gólems curados (los muertos ya
+     * restauran las defensas: protección de la ciudad y Gólems curados (los muertos ya
      * reaparecen solos). SiegeCancelled solo si había un asedio sin resolver: en la
      * vulnerabilidad ya hubo vencedor (SiegeEnded).
      *
@@ -234,7 +234,7 @@ public class SiegeManager implements SiegeService, Listener {
 
     /**
      * Al arrancar: ningún asedio ni vulnerabilidad sobrevive a un reinicio.
-     * - Todas las ciudades recuperan la protección de Residence.
+     * - Todas las ciudades recuperan la protección (región y casas de los jugadores).
      * - Una ciudad En guerra pasa a Activa, sin vencedor (SiegeCancelled "reinicio").
      * - Una ciudad En recuperación sin temporizador pasa a Activa (no se sabe cuánto le quedaba).
      */

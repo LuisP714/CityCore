@@ -18,7 +18,7 @@ import com.mineglicht.citycore.citizenship.api.CitizenshipService;
  * - Sin ciudad: no la tiene ahora (fase inicial, o la perdió). No puede crear regiones
  *   de Residence. Se hace quitándole el permiso de Residence "residence.create" con un
  *   PermissionAttachment de Bukkit: así no hace falta tocar la API de Residence ni el
- *   ResidenceAdapter, y si Residence no está instalado no pasa nada.
+ *   adaptador de la región, y si Residence no está instalado no pasa nada.
  *
  * El permiso citycore.admin.initialphase.bypass libra de todo esto (nadie lo tiene por defecto).
  * Se usa desde el hilo principal.

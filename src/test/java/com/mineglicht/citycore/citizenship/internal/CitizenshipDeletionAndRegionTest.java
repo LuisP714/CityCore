@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Test;
 import com.mineglicht.citycore.cities.api.CityState;
 import com.mineglicht.citycore.citizenship.api.events.CitizenJoined;
 import com.mineglicht.citycore.citizenship.api.events.CitizenRemoved;
-import com.mineglicht.citycore.integration.residence.RegionBounds;
-import com.mineglicht.citycore.integration.residence.ResidenceAdapter;
+import com.mineglicht.citycore.integration.region.RegionBounds;
+import com.mineglicht.citycore.integration.region.CityRegionAdapter;
 
 /** Paso 4.5: miembros de la región de Residence y eliminación de ciudades. */
 class CitizenshipDeletionAndRegionTest {
@@ -32,7 +32,7 @@ class CitizenshipDeletionAndRegionTest {
     private static final UUID LUIS = UUID.randomUUID();
     private static final UUID EVA = UUID.randomUUID();
 
-    private final FakeResidence residence = new FakeResidence();
+    private final FakeRegion residence = new FakeRegion();
     /** Los eventos se pasan a CitizenRegionSync, como haría Bukkit. */
     private final List<Event> events = new ArrayList<>();
     private FakeCities cities;
@@ -153,8 +153,8 @@ class CitizenshipDeletionAndRegionTest {
         assertEquals(Optional.empty(), citizenship.getCityOf(ANA));
     }
 
-    /** ResidenceAdapter de prueba: regiones y miembros en memoria. */
-    private static final class FakeResidence implements ResidenceAdapter {
+    /** CityRegionAdapter de prueba: regiones y miembros en memoria. */
+    private static final class FakeRegion implements CityRegionAdapter {
         final Set<UUID> regions = new HashSet<>();
         final Map<UUID, Set<UUID>> members = new HashMap<>();
 

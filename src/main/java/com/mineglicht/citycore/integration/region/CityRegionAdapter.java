@@ -1,17 +1,19 @@
-package com.mineglicht.citycore.integration.residence;
+package com.mineglicht.citycore.integration.region;
 
 import java.util.UUID;
 
 /**
- * Nuestra interfaz para hablar con Residence. Ningún módulo usa la API de
- * Residence directamente: si Residence cambia, solo cambia la implementación.
+ * Nuestra interfaz para la región que protege el territorio de cada ciudad.
+ * Ningún módulo usa la API del plugin de regiones (WorldGuard) directamente:
+ * si cambia, solo cambia la implementación.
  *
- * Cada ciudad tiene una sola región, idéntica a su territorio.
- * Todos los métodos se llaman en el hilo principal (Residence usa la API de Bukkit).
+ * Cada ciudad tiene una sola región, idéntica a su territorio. Las regiones de
+ * Residence son otra cosa: las crean los jugadores dentro de las ciudades.
+ * Todos los métodos se llaman en el hilo principal (usan la API de Bukkit).
  * Devuelven true si la operación se hizo; false si falló (por ejemplo, para que
  * una expansión pueda revertirse).
  */
-public interface ResidenceAdapter {
+public interface CityRegionAdapter {
 
     /** Crea la región de la ciudad. */
     boolean createRegion(UUID cityId, RegionBounds bounds);
@@ -29,8 +31,8 @@ public interface ResidenceAdapter {
     boolean hasRegion(UUID cityId);
 
     /**
-     * Da al jugador los permisos de miembro (residence.member-flags) en la región de la
-     * ciudad, para que pueda construir en ella. Lo usa SYS-02 al entrar en una ciudad.
+     * Hace al jugador miembro de la región de la ciudad, para que pueda construir en ella.
+     * Lo usa SYS-02 al entrar en una ciudad.
      * Por defecto no hace nada (devuelve false): las implementaciones lo sobrescriben.
      */
     default boolean addMember(UUID cityId, UUID playerId) {
@@ -38,7 +40,7 @@ public interface ResidenceAdapter {
     }
 
     /**
-     * Quita al jugador sus permisos en la región de la ciudad. Si la región ya no existe
+     * Quita al jugador de los miembros de la región de la ciudad. Si la región ya no existe
      * cuenta como hecho (devuelve true), igual que deleteRegion. Lo usa SYS-02 al salir.
      * Por defecto no hace nada (devuelve false): las implementaciones lo sobrescriben.
      */

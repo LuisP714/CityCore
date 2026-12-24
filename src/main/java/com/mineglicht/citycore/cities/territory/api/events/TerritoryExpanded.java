@@ -10,7 +10,7 @@ import com.mineglicht.citycore.cities.territory.api.Territory;
 
 /**
  * Se lanza (en el hilo principal) después de una expansión completa:
- * cobrada, con la región de Residence ya ampliada y el territorio nuevo guardado en memoria.
+ * cobrada, con la región de la ciudad ya ampliada y el territorio nuevo guardado en memoria.
  */
 public class TerritoryExpanded extends Event {
 

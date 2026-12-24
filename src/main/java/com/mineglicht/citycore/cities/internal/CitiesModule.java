@@ -33,7 +33,6 @@ import com.mineglicht.citycore.cities.territory.internal.TerritoryRegions;
 import com.mineglicht.citycore.cities.territory.internal.TerritoryRepository;
 import com.mineglicht.citycore.cities.territory.internal.TerritoryServiceImpl;
 import com.mineglicht.citycore.core.admin.AuditLog;
-import com.mineglicht.citycore.integration.residence.ResidenceAdapter;
 import com.mineglicht.citycore.core.command.CommandRegistry;
 import com.mineglicht.citycore.core.config.ConfigManager;
 import com.mineglicht.citycore.core.deletion.CityDataRegistry;
@@ -44,6 +43,8 @@ import com.mineglicht.citycore.core.storage.AsyncSaver;
 import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
 import com.mineglicht.citycore.economy.api.EconomyService;
+import com.mineglicht.citycore.integration.region.CityRegionAdapter;
+import com.mineglicht.citycore.integration.residence.CityResidences;
 import com.mineglicht.citycore.progression.api.CityLevelService;
 
 /** Módulo de ciudades (SYS-01). */
@@ -83,7 +84,7 @@ public class CitiesModule implements CityModule {
     @Override
     public Set<String> getDependencies() {
         // Por id y no por clase: un módulo no importa el internal de otro.
-        return Set.of("economy", "progression", "residence");
+        return Set.of("economy", "progression", "region");
     }
 
     @Override
@@ -113,15 +114,18 @@ public class CitiesModule implements CityModule {
         List<City> loaded = database.submit(repository::loadAll).join();
         List<TerritoryRepository.Row> loadedTerritories = database.submit(territoryRepository::loadAll).join();
 
+        // CityResidences lo registra el módulo residence en su onLoad. No se declara como dependencia
+        // porque residence depende de cities (al revés habría un ciclo): se busca en cada uso.
         TerritoryServiceImpl territories = new TerritoryServiceImpl(territoryRepository,
                 new SizeLimits(() -> config.getSection(SIZE_TABLE)), () -> minDistance(config),
-                () -> initialWidth(config), () -> initialLength(config));
+                () -> initialWidth(config), () -> initialLength(config),
+                bounds -> services.find(CityResidences.class).flatMap(residences -> residences.findCut(bounds)));
         territories.load(loadedTerritories);
 
         CapacityManager capacity = new CapacityManager(() -> capacity(config),
                 () -> services.find(CitizenLookup.class));
         CityServiceImpl cities = new CityServiceImpl(repository, capacity, () -> maxCities(config), territories,
-                services.get(ResidenceAdapter.class), services.get(CityLevelService.class), events, Instant::now);
+                services.get(CityRegionAdapter.class), services.get(CityLevelService.class), events, Instant::now);
         cities.load(loaded);
         services.register(CityService.class, cities);
         services.register(TerritoryService.class, territories);
@@ -131,19 +135,19 @@ public class CitiesModule implements CityModule {
         saver.register(ID + ".territory", territories);
 
         // Ciudades creadas antes del paso 2.4 no tienen territorio: se avisa.
-        // Ciudades sin región de Residence (creadas con el adaptador provisional, o borrada a mano
-        // en Residence): se les crea ya, con su territorio. El territorio es la fuente de verdad.
-        ResidenceAdapter residence = services.get(ResidenceAdapter.class);
+        // Ciudades sin región de WorldGuard (creadas antes de usar WorldGuard, o borrada a mano
+        // en WorldGuard): se les crea ya, con su territorio. El territorio es la fuente de verdad.
+        CityRegionAdapter regions = services.get(CityRegionAdapter.class);
         for (City city : loaded) {
             Optional<Territory> territory = territories.getTerritory(city.id());
             if (territory.isEmpty()) {
                 logger.warning("La ciudad " + city.name() + " no tiene territorio (se creó antes de que existiera). "
                         + "Elimínala y vuelve a crearla.");
-            } else if (!residence.hasRegion(city.id())) {
-                if (residence.createRegion(city.id(), TerritoryRegions.toBounds(territory.get()))) {
-                    logger.info("Región de Residence creada para la ciudad " + city.name() + ".");
+            } else if (!regions.hasRegion(city.id())) {
+                if (regions.createRegion(city.id(), TerritoryRegions.toBounds(territory.get()))) {
+                    logger.info("Región de WorldGuard creada para la ciudad " + city.name() + ".");
                 } else {
-                    logger.warning("No se pudo crear la región de Residence de la ciudad " + city.name()
+                    logger.warning("No se pudo crear la región de WorldGuard de la ciudad " + city.name()
                             + ": su territorio no está protegido.");
                 }
             }
@@ -151,7 +155,7 @@ public class CitiesModule implements CityModule {
 
         ExpansionService expansion = new ExpansionService(cities, territories,
                 services.get(CityLevelService.class), services.get(EconomyService.class),
-                services.get(ResidenceAdapter.class), () -> maxPerCommand(config), () -> pricePerBlock(config),
+                services.get(CityRegionAdapter.class), () -> maxPerCommand(config), () -> pricePerBlock(config),
                 events, logger);
 
         CityDeletionCoordinator deletion = new CityDeletionCoordinator(cities,
