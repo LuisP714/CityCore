@@ -39,7 +39,7 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 - Comandos (`core/command`):
   - `/cc` es un `BasicCommand` de Paper registrado desde el código (no va en `plugin.yml`). Busca el subcomando en `CommandRegistry`, comprueba su permiso y lo ejecuta; un error dentro de un subcomando se registra en la consola y el jugador recibe un aviso.
   - Cada módulo registra sus `SubCommand` en su `onEnable` (nombre en minúsculas y sin espacios, único; `help` está reservado). `/cc` y `/cc help` listan solo los subcomandos que el jugador puede usar; el autocompletado también los filtra.
-  - `/cc reload` (`citycore.admin.reload`) recarga `config.yml` y `messages.yml`, cada uno por separado; si un archivo tiene un error, se mantiene su versión anterior. Por eso los módulos leen los valores de `ConfigManager` cuando los usan, sin copiarlos al arrancar.
+  - `/cc reload` (`citycore.admin.reload`) recarga los archivos apuntados en `ReloadRegistry` (en el `ServiceRegistry`), cada uno por separado y en orden: `messages.yml`, `config.yml` y los de los módulos (`economy.yml`, desde el paso 6.1, que el módulo apunta en su `onLoad`). Si un archivo tiene un error, se mantiene su versión anterior. Por eso los módulos leen los valores cuando los usan (o los vuelven a leer al recargar), sin copiarlos una sola vez al arrancar. `ConfigManager` sirve para cualquier archivo YAML: una instancia por archivo, y sus errores dicen el nombre del archivo.
 - Mensajes (`core/message/MessageService`, en el `ServiceRegistry`):
   - Ningún texto que ve el jugador está en el código: todos están en `messages.yml`, en formato MiniMessage (incluido en Paper: colores con nombre o hexadecimales, estilos, degradados, texto al pasar el ratón). Los mensajes de la consola (logs y auditoría) sí van en el código: son para el administrador del servidor.
   - Cada mensaje tiene una clave (`expand.success`) y valores con nombre (`<city>`, `<cost>`). Los valores se insertan sin interpretar: un nombre de ciudad con etiquetas no puede colar formato. `<prefix>` se sustituye por la clave `prefix` en cualquier mensaje.
@@ -60,7 +60,7 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 | cities (SYS-01) | Ciudades, estados, capacidad, territorio, expansión | core, economy, progression, region |
 | citizenship (SYS-02) | Ciudadanía, GUI de selección, fase inicial | core, cities, jp, region (miembros de la región, paso 4.5) |
 | security (SYS-04) | Gólems, asedios, vulnerabilidad, recuperación | core, cities, region, residence |
-| economy (SYS-05) | Fondo colectivo | stub en Alpha |
+| economy (SYS-05) | Costes (`economy.yml`), saldos de los jugadores, tesoro y fondo colectivo de las ciudades | core |
 | progression (SYS-06) | Nivel de ciudad | stub en Alpha |
 | integration/region | CityRegionAdapter: región de cada ciudad (WorldGuard) | core |
 | integration/residence | CityResidences: regiones de Residence de los jugadores dentro de las ciudades | core, cities |
@@ -100,7 +100,7 @@ Reglas de los cambios de estado:
 - Una ciudad sin territorio (creada en pruebas antes del paso 2.4) se avisa en la consola al arrancar: hay que eliminarla y volver a crearla.
 - `/cc expand <n>`: solo un ciudadano dentro de su territorio y con la ciudad Activa. La dirección es la cardinal más cercana al yaw del jugador (se ignora el pitch); ese lado avanza `n` bloques. Yaw 0 = sur, 90 = oeste, 180 = norte, 270 = este; cada dirección cubre 45° a cada lado y en el límite exacto gana la siguiente en sentido horario (45° → oeste).
 - Validaciones, en orden: `n` entero entre 1 y `expansion.max-per-command`; ancho y largo no superan el máximo del nivel; sin intersección con otro territorio (más `territory.min-distance`); sin cortar una región de Residence; cobro a economy; ampliar la región de WorldGuard. Si la región falla, se revierte el territorio y se devuelve el cobro. El territorio nuevo solo se guarda cuando la región confirma, así que "revertir" es no aplicarlo. Si falla una validación o el cobro, no se cobra nada ni cambia nada. Antes de validar se comprueba que la ciudad existe, está Activa, no está en eliminación y tiene territorio.
-- Coste: se cobra la superficie plana nueva, `n × largo del lado que avanza × expansion.price-per-block`. Ejemplo: avanzar 10 bloques un lado de 1000 bloques son 10 000 bloques nuevos; a 8 GLICHTCOINS por bloque, 80 000 GLICHTCOINS. La economía usa enteros: si `price-per-block` tiene decimales, el total se redondea hacia arriba (nunca se cobra de menos). Se cobra del fondo colectivo de la ciudad, no del jugador.
+- Coste: se cobra la superficie plana nueva, `n × largo del lado que avanza × precio por bloque`. El precio depende del nivel de la ciudad: `costs.expansion-price-per-block` de `economy.yml`, que se pide a `EconomyCosts` (desde el paso 6.1; antes era la clave única `expansion.price-per-block` de `config.yml`). Ejemplo: avanzar 10 bloques un lado de 1000 bloques son 10 000 bloques nuevos; a 8 GLICHTCOINS por bloque, 80 000 GLICHTCOINS. La economía usa enteros: si el precio tiene decimales, el total se redondea hacia arriba (nunca se cobra de menos). Se cobra del fondo colectivo de la ciudad, no del jugador.
 - Las expansiones de una misma ciudad se procesan de una en una. No hace falta una cola: todo el proceso (validar, cobrar, región) ocurre seguido en el hilo principal, así que dos expansiones nunca se mezclan. Si el cobro pasara a ser asíncrono, habría que añadir una cola por ciudad.
 - Al terminar una expansión se lanza el evento `TerritoryExpanded` (ciudad, territorio anterior y nuevo, dirección, bloques) y queda en el registro de auditoría (`city.expand`).
 - Nivel inicial 1. La tabla de tamaño máximo por nivel vive en la config de SYS-01.
@@ -197,6 +197,12 @@ Reglas de los cambios de estado:
 - La API (`JpService`) es para jugadores con el saldo cargado (todo jugador conectado lo está); con uno no cargado lanza `IllegalStateException`.
 - Comandos: `/cc jp` muestra tu saldo (`citycore.jp`, todos). Con `citycore.admin.jp`: `/cc jp <jugador>` y `/cc jp give|take|set <jugador> <cantidad>` (`take` no baja de 0), quedan en la auditoría. Funcionan con jugadores desconectados que hayan entrado alguna vez: su saldo se lee en el hilo de la base de datos y la operación se hace al llegar (los nombres se buscan sin consultar a Mojang).
 - Los JP son personales: no se borran al eliminar una ciudad. En Alpha no hay JP colectivos, así que SYS-03 no es participante de la eliminación de ciudades.
+
+### JP ganados en total (paso 6.0)
+- Además del saldo, cada jugador tiene sus **JP ganados en total** (historial), en la columna `total_earned` de `jp_balances` (migración 2 del módulo; los jugadores ya guardados empiezan en 0). Se cargan, se guardan y se quedan en memoria junto con el saldo.
+- Suben con `add` (la obtención y `/cc jp give`, que sirve para premios); nunca bajan. `spend` no los toca, ni las correcciones de un admin (`take` y `set`). Cambiar solo el total (saldo ya en el máximo) no lanza `JpChanged`.
+- Son lo que mide el requisito de JP para subir de nivel la ciudad (SYS-06, paso 7.1): medir el saldo haría que los jugadores dejaran de gastar JP para no frenar a su ciudad. Como el saldo, solo están en memoria para jugadores cargados; los de ciudadanos que no han entrado desde el arranque se leerán de la base de datos en el paso 7.1.
+- `/cc jp` y `/cc jp <jugador>` muestran el saldo y el total ganado.
 
 ### Requisitos, costes y obtención (pasos 3.2–3.4; decisiones confirmadas)
 - Admins: el modo creativo y el permiso `citycore.admin.jp.bypass` ignoran requisitos y costes. El permiso no se da por defecto, tampoco a los OP: si no, al probar en supervivencia nunca se cobraría.
@@ -340,13 +346,36 @@ Reglas de los cambios de estado:
 - `/cc golems <ciudad> respawn`: hace aparecer los Gólems que faltan y cura a todos. Auditoría `golems.respawn`.
 - `move` y `respawn` se rechazan con la ciudad en eliminación (`city.being-deleted`) o durante un asedio o la vulnerabilidad (`golems.busy`): no deben cambiar el resultado de un asedio.
 
+## SYS-05 Economía
+
+Plan de la Fase 2 en `docs/FLUJO_TRABAJO_FASE2.md` (paso 6). Todo lo que es dinero va en `economy.yml`, que administra el módulo `economy` (los demás piden los precios a `EconomyCosts`).
+
+### Saldos de los jugadores y tesoro (paso 6.2)
+- **El dinero no se crea ni se destruye:** siempre se cumple tesoro + saldos de los jugadores = total emitido (en el 6.3 se suman los fondos de las ciudades). El total emitido solo sube al abrir la cuenta de un jugador nuevo. No existe un comando que fije saldos.
+- Tesoro: una fila en `economy_treasury` (saldo y total emitido). El primer arranque de la economía lo crea con `treasury.base`; después ese valor ya no se usa.
+- Jugador nuevo: la primera vez que entra (o al arrancar, si ya estaba conectado) se abre su cuenta: el tesoro y el total emitido suben `treasury.per-new-player` y el jugador recibe `starting-balance` del tesoro (si no alcanza, lo que quede; el tesoro nunca queda negativo). Aviso `money.welcome`.
+- Saldos (GLICHTCOINS, `long`, nunca negativos) en `economy_balances`. **Todos se cargan en memoria al arrancar** (una consulta; ~100 bytes por jugador): Vault (paso 6.4) consulta y paga a jugadores desconectados desde el hilo principal, y no se puede leer la base de datos ahí. Se guardan con el `AsyncSaver` (solo los que cambian) en la misma transacción que el tesoro.
+- Comprobación del total: recorre todos los saldos, así que solo se hace al arrancar (error en la consola si no cuadra) y con `/cc treasury`.
+- Comandos: `/cc money` (`citycore.money`, todos) muestra tu saldo. Con `citycore.admin.treasury`: `/cc money <jugador>`; `/cc treasury` (tesoro, suma de los jugadores, total emitido y si cuadra); `/cc treasury give <jugador> <cantidad> [motivo]` (premio, del tesoro; falla si no alcanza) y `take` (sanción, al tesoro, sin bajar de 0). Funcionan con jugadores desconectados que tengan cuenta y quedan en la auditoría (`treasury.give` / `treasury.take`).
+- `/pay` entre jugadores: no hay comando propio; desde el paso 6.4 sirve el de cualquier plugin que use Vault (por ejemplo, EssentialsX).
+- `economy.yml` se comprueba entero al arrancar y en cada `/cc reload`; un error al recargar deja los valores anteriores.
+
+### Fondo colectivo de las ciudades (paso 6.3)
+- Los fondos están en el mismo `CoinLedger` que los saldos y el tesoro (tabla `economy_city_funds`, migración 3 del módulo): la regla pasa a ser tesoro + saldos + fondos = total emitido. Una ciudad sin fila tiene 0; el fondo se crea con el primer ingreso.
+- Lo que paga una ciudad (`EconomyService.charge`: expansión, y más adelante subir de nivel y mejorar el Gólem) va del fondo al tesoro, todo o nada (`INSUFFICIENT_FUNDS` si no alcanza). `refund` devuelve del tesoro al fondo.
+- Entradas al fondo: donaciones de sus ciudadanos (`/cc fund deposit <cantidad>`, `citycore.fund`, todos; solo a su propia ciudad), el tesoro con `/cc treasury give-city <ciudad> <cantidad> [motivo]` (admin, auditoría) y, desde el paso 6.5, el impuesto. `/cc treasury take-city` devuelve al tesoro (sin bajar de 0). No se mueve dinero a una ciudad en eliminación.
+- `/cc fund` muestra el fondo de tu ciudad; `/cc info` muestra el fondo de cualquier ciudad; `/cc treasury` suma los fondos en su comprobación.
+- Al eliminar una ciudad, `EconomyDataParticipant` devuelve su fondo al tesoro y borra la fila (el dinero no se destruye).
+- La economía no depende del módulo de ciudades (las ciudades dependen de ella): los comandos piden `CityService` al `ServiceRegistry` en cada uso.
+
 ## Contratos entre módulos
 
 - `CityService`: `getCity(id)`, `getCityByKey(key)`, `getCityByPlayer(uuid)`, `getCities()`, `getState(id)`, `setState(id, state, cause)`, `getCapacity()`, `countCitizens(id)`, `canAcceptCitizens(id)`. La expansión no está en la API: solo la usa `/cc expand`, dentro del propio módulo (`ExpansionService`).
 - `TerritoryService` (parte de SYS-01): `getTerritory(cityId)` y `getCityAt(world, x, z)`.
-- `EconomyService` (stub): `getBalance(cityId)`, `charge(cityId, amount, reason)` → `OK | INSUFFICIENT_FUNDS | ERROR`, `refund(cityId, amount)`. En Alpha todo cobro da `OK` y se anota en la consola; el saldo es 0. Los montos son enteros (`long`) de GLICHTCOINS.
+- `EconomyService` (fondo colectivo de las ciudades; real desde el paso 6.3, `CityFundService`): `getBalance(cityId)`, `charge(cityId, amount, reason)` → `OK | INSUFFICIENT_FUNDS | ERROR` (del fondo al tesoro, todo o nada), `refund(cityId, amount)` (del tesoro al fondo). Los montos son enteros (`long`) de GLICHTCOINS.
+- `EconomyCosts` (paso 6.1): `expansionPricePerBlock(cityLevel)` (si el nivel no está en la tabla, el más alto definido por debajo; el nivel 1 es obligatorio), `cityLevelCost(targetLevel)` y `golemLevelCost(targetLevel)` → `OptionalLong` (vacío = ese nivel no existe, no se puede subir). Lee la sección `costs` de `economy.yml` una vez al arrancar y en cada `/cc reload`, comprobada y en memoria: cada consulta es buscar en un mapa. Un error al recargar deja los costes anteriores.
 - `CityLevelService` (stub): `getLevel(cityId)`; evento `CityLevelChanged`. En Alpha todas las ciudades están en nivel 1 y el evento no se lanza.
-- `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
+- `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `getTotalEarned(uuid)` (desde el paso 6.0), `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
 - `CitizenshipService` (amplía `CitizenLookup`): `getCityOf(uuid)`, `countCitizens(cityId)`, `getCitizens(cityId)`, `hasHadCity(uuid)`; eventos `CitizenJoined` y `CitizenRemoved` (jugador, ciudad y motivo). Asignar y quitar ciudad no está en la API.
 - `SiegeService`: `isUnderSiege(cityId)`; eventos `SiegeStarted` (ciudad, primer atacante), `SiegeEnded` (ciudad, `Result`: `ATTACKERS_WIN | DEFENDERS_WIN`) y `SiegeCancelled` (ciudad, motivo).
 - `CityRegionAdapter` (módulo `region`; antes `ResidenceAdapter`): `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)`, `hasRegion(cityId)` (para verificar la eliminación), `addMember(cityId, playerId)` y `removeMember(cityId, playerId)` (paso 4.5, métodos `default`). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`, con `contains` e `intersects`) es propio de las integraciones, que no dependen de cities.
@@ -385,7 +414,6 @@ Reglas de los cambios de estado:
 | `region.siege-open-flags` | Flags de WorldGuard que se ponen en `allow` para todos en la región de la ciudad durante el saqueo | build, interact, chest-access, use (provisional) |
 | `residence.protection-flags` | Flags de Residence que se abren (TRUE) en las casas de los jugadores de la ciudad durante el saqueo; al terminar recuperan su valor original | build, destroy, use, container (provisional) |
 | `expansion.max-per-command` | Máximo de bloques por `/cc expand` | [definir] |
-| `expansion.price-per-block` | Precio por bloque de superficie nueva | 8 (provisional) |
 | `jp.notice-cooldown` | Segundos entre avisos de "no tienes JP" a un mismo jugador | 3 (provisional) |
 | `jp.mining.<grupo>` | Bloques (`blocks`), requisito mínimo (`require`) y coste por bloque (`cost`) de cada grupo de minerales | valores provisionales |
 | `jp.items.<grupo>` | Objetos (`items`), requisito para fabricar, equipar y usar (`require`) y coste por unidad fabricada (`craft-cost`) | valores provisionales |
@@ -405,6 +433,17 @@ Reglas de los cambios de estado:
 | `security.golems.secondary-count` | Gólems secundarios por ciudad | 2 (provisional) |
 | `security.golems.secondary-radius` | Distancia de los secundarios al spawn de la ciudad | 6 (provisional) |
 | `security.golems.leash-radius` | Distancia a su sitio a partir de la cual un Gólem vuelve teletransportado | 16 (provisional) |
+
+Claves de `economy.yml` (todo lo que es dinero, desde el paso 6.1):
+
+| Clave | Significado | Valor |
+| --- | --- | --- |
+| `costs.expansion-price-per-block` | Precio por bloque de superficie nueva, por nivel de ciudad (nivel 1 obligatorio; admite decimales) | 1: 8, 2: 7, 3: 6 (provisional) |
+| `costs.city-level` | Coste de subir la ciudad a cada nivel (entero) | 2: 27 000, 3: 80 000 (provisional) |
+| `costs.golem-level` | Coste de mejorar el Gólem a cada nivel (entero) | 2: 13 500, 3: 40 000 (provisional) |
+| `treasury.base` | Dinero con el que arranca el tesoro (solo el primer arranque de la economía) | 1 000 000 (provisional) |
+| `treasury.per-new-player` | Se suma al tesoro y al dinero total la primera vez que entra cada jugador | 20 000 (provisional) |
+| `starting-balance` | Saldo inicial de cada jugador nuevo, sacado del tesoro | 500 (provisional) |
 
 ## Fuera de alcance en Alpha
 

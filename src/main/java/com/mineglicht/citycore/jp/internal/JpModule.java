@@ -84,8 +84,8 @@ public class JpModule implements CityModule {
         // porque no pasarán por la pre-conexión. El arranque es el único momento en que se espera.
         List<UUID> online = plugin.getServer().getOnlinePlayers().stream().map(Player::getUniqueId).toList();
         if (!online.isEmpty()) {
-            Map<UUID, Long> loaded = database.submit(c -> repository.loadMany(c, online)).join();
-            loaded.forEach(jp::putLoaded);
+            Map<UUID, JpRepository.Row> loaded = database.submit(c -> repository.loadMany(c, online)).join();
+            loaded.values().forEach(jp::putLoaded);
         }
         services.register(JpService.class, jp);
         services.get(AsyncSaver.class).register(ID, jp);

@@ -15,6 +15,7 @@ import com.mineglicht.citycore.cities.territory.api.TerritoryService;
 import com.mineglicht.citycore.core.admin.AdminPermission;
 import com.mineglicht.citycore.core.command.SubCommand;
 import com.mineglicht.citycore.core.message.MessageService;
+import com.mineglicht.citycore.economy.api.EconomyService;
 import com.mineglicht.citycore.progression.api.CityLevelService;
 
 /** /cc info [clave]: información pública de una ciudad (sin clave, la tuya). */
@@ -27,14 +28,16 @@ public class CityInfoCommand implements SubCommand {
     private final TerritoryService territories;
     private final CityDeletionCoordinator deletion;
     private final CityLevelService levels;
+    private final EconomyService economy;
     private final MessageService messages;
 
     public CityInfoCommand(CityServiceImpl cities, TerritoryService territories, CityDeletionCoordinator deletion,
-                           CityLevelService levels, MessageService messages) {
+                           CityLevelService levels, EconomyService economy, MessageService messages) {
         this.cities = cities;
         this.territories = territories;
         this.deletion = deletion;
         this.levels = levels;
+        this.economy = economy;
         this.messages = messages;
     }
 
@@ -79,6 +82,7 @@ public class CityInfoCommand implements SubCommand {
         messages.send(sender, "info.header", "city", city.name(), "key", city.key());
         messages.send(sender, "info.state", "state", CommandSupport.status(messages, city, deletion));
         messages.send(sender, "info.level", "level", levels.getLevel(city.id()));
+        messages.send(sender, "info.fund", "fund", economy.getBalance(city.id()));
         messages.send(sender, "info.citizens", "citizens", cities.countCitizens(city.id()),
                 "capacity", cities.getCapacity());
         messages.send(sender, "info.spawn", "spawn", city.spawn().describe());

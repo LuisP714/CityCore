@@ -58,7 +58,7 @@ class JpEarningEngineTest {
     @BeforeEach
     void setUp() {
         jp = new JpServiceImpl(new JpRepository(), event -> { });
-        jp.putLoaded(ANA, 0);
+        jp.putLoaded(JpRepository.Row.empty(ANA));
         engine = new JpEarningEngine(jp, () -> section,
                 name -> name.equalsIgnoreCase("nope") ? Optional.empty() : RequirementService.upperCase(name),
                 () -> dice, () -> now, LOGGER);
@@ -91,7 +91,7 @@ class JpEarningEngineTest {
     void conMasSaldoEsMasDificil() {
         Reward diamond = engine.miningReward("DIAMOND_ORE").orElseThrow();
         dice = 0.3;
-        jp.putLoaded(ANA, 0);
+        jp.putLoaded(JpRepository.Row.empty(ANA));
         assertEquals(2, engine.tryEarn(ANA, Activity.MINING, diamond), "0.3 < 0.50 × 1.0");
         jp.add(ANA, 200, "prueba");
         assertEquals(0, engine.tryEarn(ANA, Activity.MINING, diamond), "0.3 ≥ 0.50 × 0.5");

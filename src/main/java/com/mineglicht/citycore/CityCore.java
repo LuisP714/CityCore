@@ -11,6 +11,7 @@ import com.mineglicht.citycore.core.command.CcCommand;
 import com.mineglicht.citycore.core.command.CommandRegistry;
 import com.mineglicht.citycore.core.command.ReloadCommand;
 import com.mineglicht.citycore.core.config.ConfigManager;
+import com.mineglicht.citycore.core.config.ReloadRegistry;
 import com.mineglicht.citycore.core.deletion.CityDataRegistry;
 import com.mineglicht.citycore.core.message.MessageService;
 import com.mineglicht.citycore.core.module.ModuleManager;
@@ -84,7 +85,13 @@ public final class CityCore extends JavaPlugin {
             // subcomandos en su onEnable con services.get(CommandRegistry.class).register(...).
             CommandRegistry commands = new CommandRegistry();
             services.register(CommandRegistry.class, commands);
-            commands.register(new ReloadCommand(config, audit, messages));
+            // Archivos de /cc reload: primero los mensajes (el resultado sale ya con los textos
+            // nuevos). Los módulos con archivo propio (economy.yml) se apuntan en su onLoad.
+            ReloadRegistry reloadable = new ReloadRegistry();
+            reloadable.register("messages.yml", messages::reload);
+            reloadable.register("config.yml", config::reload);
+            services.register(ReloadRegistry.class, reloadable);
+            commands.register(new ReloadCommand(reloadable, audit, messages));
             registerCommand(CcCommand.LABEL, "Comandos de CityCore", new CcCommand(commands, getLogger(), messages));
 
             // Eliminación de ciudades: cada módulo con datos de ciudad se apunta aquí en su onEnable.
@@ -92,7 +99,7 @@ public final class CityCore extends JavaPlugin {
 
             //>>>> REGISTRA LOS MODULOS <<<<
             // Stubs de Alpha: economía (SYS-05) y progresión (SYS-06).
-            moduleManager.registerModule(new EconomyModule(services, getLogger()));
+            moduleManager.registerModule(new EconomyModule(services, getLogger(), this));
             moduleManager.registerModule(new ProgressionModule(services, getLogger()));
             // Región de cada ciudad con WorldGuard (si no está instalado, un adaptador de respaldo).
             moduleManager.registerModule(new RegionModule(services, getLogger(), getServer()));

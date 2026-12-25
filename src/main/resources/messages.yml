@@ -58,7 +58,7 @@ help:
   entry: "<aqua>  /cc <command><usage></aqua><dark_gray> — </dark_gray><light_purple><description>"
   # Descripción de cada comando en la ayuda (si falta, se usa la del plugin).
   commands:
-    reload: "Recarga config.yml y messages.yml"
+    reload: "Recarga los archivos de configuración y los mensajes"
     create: "Crea una ciudad en tu posición"
     delete: "Elimina una ciudad y todos sus datos"
     info: "Información de una ciudad"
@@ -69,11 +69,14 @@ help:
     expand: "Amplía el territorio de tu ciudad hacia donde miras"
     border: "Muestra con partículas el borde de una ciudad"
     jp: "Muestra tu saldo de JP"
+    money: "Muestra tu saldo de GLICHTCOINS"
+    fund: "Fondo de tu ciudad y donaciones"
+    treasury: "Tesoro del Estado: estado, premios y sanciones"
     citizen: "Consulta, asigna o quita la ciudad de un jugador"
     siege: "Estado del asedio de una ciudad"
     golems: "Lista, recoloca o repone los Gólems de una ciudad"
 
-# /cc reload: <file> (config.yml o messages.yml), <error>
+# /cc reload: <file> (messages.yml, config.yml, economy.yml…), <error>
 reload:
   success: "<prefix><aqua><file> recargado."
   error: "<prefix><dark_purple><error> Se mantiene el <file> anterior."
@@ -156,6 +159,8 @@ info:
   state: "<dark_gray>  » <light_purple>Estado: <aqua><state>"
   # <level>
   level: "<dark_gray>  » <light_purple>Nivel: <aqua><level>"
+  # <fund> (fondo colectivo, en GLICHTCOINS)
+  fund: "<dark_gray>  » <light_purple>Fondo: <aqua><fund> GC"
   # <citizens>, <capacity>
   citizens: "<dark_gray>  » <light_purple>Habitantes: <aqua><citizens></aqua><dark_gray>/</dark_gray><aqua><capacity>"
   # <spawn>
@@ -221,12 +226,48 @@ border:
   other-world: "<prefix><dark_purple><light_purple><city></light_purple> está en otro mundo (<light_purple><world></light_purple>)."
   # <city>, <territory>
   showing: "<prefix><light_purple>Borde de <aqua><city></aqua>: <aqua><territory>"
+# GLICHTCOINS (GC): saldo de los jugadores
+money:
+  # <amount>
+  balance: "<prefix><light_purple>Tienes <aqua><amount> GC</aqua>."
+  # <player>, <amount>
+  balance-other: "<prefix><aqua><player></aqua><light_purple> tiene <aqua><amount> GC</aqua>."
+  # <amount> (al entrar por primera vez)
+  welcome: "<prefix><light_purple>Recibiste <aqua><amount> GC</aqua> del Estado para empezar."
+  # <player>
+  unknown-player: "<prefix><dark_purple>No se conoce al jugador '<light_purple><player></light_purple>' (debe haber entrado alguna vez al servidor)."
+  no-account: "<prefix><aqua><player></aqua><dark_purple> aún no tiene cuenta de GLICHTCOINS (no ha entrado desde que existe la economía)."
+  invalid-amount: "<prefix><dark_purple>La cantidad debe ser un número entero de <light_purple>1</light_purple> o más."
+# /cc treasury: tesoro del Estado
+treasury:
+  # <treasury>, <balances> (suma de los saldos de los jugadores), <funds> (suma de los fondos de las ciudades), <total> (dinero total emitido)
+  status: "<prefix><light_purple>Tesoro: <aqua><treasury> GC</aqua><dark_gray> · </dark_gray>Jugadores: <aqua><balances> GC</aqua><dark_gray> · </dark_gray>Ciudades: <aqua><funds> GC</aqua><dark_gray> · </dark_gray>Total emitido: <aqua><total> GC"
+  balanced: "<prefix><light_purple>El dinero cuadra."
+  # <difference> (tesoro + jugadores + ciudades - total emitido)
+  unbalanced: "<prefix><dark_purple>¡El dinero NO cuadra! Diferencia: <light_purple><difference> GC</light_purple>. Revisa la consola."
+  # <treasury>
+  not-enough: "<prefix><dark_purple>El tesoro no alcanza: tiene <light_purple><treasury> GC</light_purple>."
+  # <player>, <amount>, <balance>
+  given: "<prefix><light_purple>El tesoro dio <aqua><amount> GC</aqua> a <aqua><player></aqua>. <dark_gray>Saldo: </dark_gray><aqua><balance> GC"
+  taken: "<prefix><light_purple>Se quitaron <aqua><amount> GC</aqua> a <aqua><player></aqua> para el tesoro. <dark_gray>Saldo: </dark_gray><aqua><balance> GC"
+  # <city>, <amount>, <fund>
+  given-city: "<prefix><light_purple>El tesoro dio <aqua><amount> GC</aqua> al fondo de <aqua><city></aqua>. <dark_gray>Fondo: </dark_gray><aqua><fund> GC"
+  taken-city: "<prefix><light_purple>Se quitaron <aqua><amount> GC</aqua> del fondo de <aqua><city></aqua> para el tesoro. <dark_gray>Fondo: </dark_gray><aqua><fund> GC"
+# /cc fund: fondo colectivo de tu ciudad
+fund:
+  no-city: "<prefix><dark_purple>No perteneces a ninguna ciudad."
+  # <city>, <fund>
+  balance: "<prefix><light_purple>Fondo de <aqua><city></aqua>: <aqua><fund> GC</aqua>. <dark_gray>Dona con /cc fund deposit \\<cantidad>"
+  # <balance> (tu saldo)
+  not-enough: "<prefix><dark_purple>No tienes suficiente: tu saldo es <light_purple><balance> GC</light_purple>."
+  # <city>, <amount>, <fund>, <balance>
+  deposited: "<prefix><light_purple>Donaste <aqua><amount> GC</aqua> al fondo de <aqua><city></aqua>. <dark_gray>Fondo: </dark_gray><aqua><fund> GC</aqua><dark_gray> · Tu saldo: </dark_gray><aqua><balance> GC"
 # JP (Job Points)
 jp:
-  # <amount>
-  balance: "<prefix><light_purple>Tienes <aqua><amount> JP</aqua>."
-  # <player>, <amount>
-  balance-other: "<prefix><aqua><player></aqua><light_purple> tiene <aqua><amount> JP</aqua>."
+  # <amount> (saldo), <total> (JP ganados en total)
+  balance: "<prefix><light_purple>Tienes <aqua><amount> JP</aqua>. <dark_gray>Ganados en total: </dark_gray><aqua><total> JP"
+  # <player>, <amount> (saldo), <total> (JP ganados en total)
+  balance-other: "<prefix><aqua><player></aqua><light_purple> tiene <aqua><amount> JP</aqua>. <dark_gray>Ganados en total: </dark_gray><aqua><total> JP"
   # <player>
   unknown-player: "<prefix><dark_purple>No se conoce al jugador '<light_purple><player></light_purple>' (debe haber entrado alguna vez al servidor)."
   # <min>

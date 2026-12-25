@@ -10,7 +10,8 @@ com.mineglicht.citycore
 │   │   ├── ModuleManager ✔               carga por dependencias, detecta faltantes y ciclos
 │   │   └── CoreModule ✔                  se adapta a CityModule
 │   ├── service/ServiceRegistry           registrar y obtener APIs entre módulos
-│   ├── config/ConfigManager              config.yml: carga y recarga
+│   ├── config/ConfigManager              un archivo YAML (config.yml, economy.yml): carga y recarga
+│   ├── config/ReloadRegistry             archivos que recarga /cc reload (los módulos apuntan los suyos)
 │   ├── message/MessageService            messages.yml (MiniMessage): textos para el jugador
 │   ├── storage/
 │   │   ├── DatabaseProvider              conexión SQLite
@@ -22,7 +23,7 @@ com.mineglicht.citycore
 │   │   ├── CcCommand                     raíz /cc
 │   │   ├── SubCommand                    interfaz de subcomandos
 │   │   ├── CommandRegistry               cada módulo registra los suyos
-│   │   └── ReloadCommand                 /cc reload: recarga config.yml
+│   │   └── ReloadCommand                 /cc reload: recarga los archivos del ReloadRegistry
 │   ├── admin/AdminPermission, AuditLog   permisos y registro de operaciones admin
 │   └── deletion/
 │       ├── CityDataParticipant           interfaz: deleteCityData(cityId), verify(cityId)
@@ -73,9 +74,17 @@ com.mineglicht.citycore
 │   ├── ResidenceClaimListener            solo regiones enteras dentro de la propia ciudad; alquilar solo ciudadanos
 │   └── ResidenceModule                   registra CityResidences (onLoad) y el listener; depende de cities
 │
-├── economy/                              SYS-05 (stub)
-│   ├── api/ EconomyService, ChargeResult
-│   └── internal/EconomyModule, StubEconomyService   acepta todo cobro y lo anota
+├── economy/                              SYS-05
+│   ├── api/ EconomyService, ChargeResult, EconomyCosts
+│   └── internal/
+│       ├── EconomyModule                 carga economy.yml y lo apunta en ReloadRegistry
+│       ├── ConfigEconomyCosts            sección costs de economy.yml, comprobada y en memoria
+│       ├── CoinLedger                    GLICHTCOINS de jugadores, fondos de ciudades y tesoro, en memoria (el dinero no se crea)
+│       ├── CityFundService               EconomyService real: fondo de cada ciudad (cobros al tesoro)
+│       ├── EconomyDataParticipant        al eliminar una ciudad, su fondo vuelve al tesoro
+│       ├── CoinRepository                tablas economy_balances, economy_city_funds y economy_treasury
+│       ├── AccountListener               abre la cuenta de cada jugador nuevo
+│       └── commands/ MoneyCommand, FundCommand, TreasuryCommand, EconomyCommands   /cc money, /cc fund, /cc treasury
 │
 ├── progression/                          SYS-06 (stub)
 │   ├── api/ CityLevelService, events/ CityLevelChanged

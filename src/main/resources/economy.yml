@@ -1,0 +1,34 @@
+# ============================================================
+#  CITYCORE - economy.yml
+#  Todo lo que es dinero (GLICHTCOINS): precios y costes.
+#  Se recarga con /cc reload. Si tiene un error, se mantiene el anterior.
+# ============================================================
+
+# Costes que se pagan con el fondo colectivo de la ciudad. Tablas "nivel: valor".
+costs:
+  # Precio por cada bloque de superficie nueva al expandir, según el nivel de la ciudad.
+  # Coste = bloques que avanza × largo del lado × precio, redondeado hacia arriba.
+  # Si la ciudad tiene un nivel que no está aquí, se usa el más alto definido por debajo.
+  # El nivel 1 es obligatorio. Admite decimales.
+  expansion-price-per-block:   # PROVISIONAL
+    1: 8
+    2: 7
+    3: 6
+  # Coste de subir la ciudad a cada nivel (sin decimales). Un nivel que no esté aquí no se puede alcanzar.
+  city-level:                  # PROVISIONAL
+    2: 27000
+    3: 80000
+  # Coste de mejorar el Gólem a cada nivel (sin decimales). Un nivel que no esté aquí no se puede alcanzar.
+  golem-level:                 # PROVISIONAL
+    2: 13500
+    3: 40000
+
+# Tesoro del Estado: el dinero del juego es limitado. Solo entra dinero nuevo
+# cuando entra un jugador nuevo; después solo cambia de manos.
+treasury:
+  # Con lo que arranca el Estado. Solo se usa la primera vez que arranca la economía.
+  base: 1000000                # PROVISIONAL
+  # Se suma al tesoro (y al dinero total) la primera vez que entra cada jugador.
+  per-new-player: 20000        # PROVISIONAL
+# Saldo inicial de cada jugador nuevo, sacado del tesoro (si no alcanza, recibe lo que quede).
+starting-balance: 500          # PROVISIONAL

@@ -17,7 +17,7 @@ import com.mineglicht.citycore.jp.internal.JpRepository;
 import com.mineglicht.citycore.jp.internal.JpServiceImpl;
 
 /**
- * Carga el saldo de JP de cada jugador al conectarse, para que esté en memoria
+ * Carga los JP (saldo y total ganado) de cada jugador al conectarse, para que esté en memoria
  * antes de que entre al mundo.
  */
 public class JpLoadListener implements Listener {
@@ -59,9 +59,9 @@ public class JpLoadListener implements Listener {
             return; // ya estaba en memoria (por ejemplo, salió hace poco): manda la memoria
         }
         try {
-            long balance = database.submit(c -> repository.load(c, playerId))
+            JpRepository.Row loaded = database.submit(c -> repository.load(c, playerId))
                     .get(LOAD_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            jp.putLoaded(playerId, balance);
+            jp.putLoaded(loaded);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             reject(event, e);
@@ -79,7 +79,7 @@ public class JpLoadListener implements Listener {
         UUID playerId = event.getPlayer().getUniqueId();
         if (!jp.isLoaded(playerId)) {
             database.submit(c -> repository.load(c, playerId))
-                    .thenAccept(balance -> jp.putLoaded(playerId, balance))
+                    .thenAccept(jp::putLoaded)
                     .exceptionally(error -> {
                         logger.log(Level.SEVERE, "No se pudo cargar el saldo de JP de " + playerId + ".", error);
                         return null;

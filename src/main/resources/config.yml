@@ -42,8 +42,6 @@ territory:
 expansion:
   # Máximo de bloques que se pueden ampliar con un solo /cc expand.
   max-per-command: 16          # PROVISIONAL
-  # Precio por cada bloque de superficie nueva.
-  price-per-block: 8           # PROVISIONAL
 
 # Región de cada ciudad en WorldGuard (citycore-<id>). Solo sus miembros (los ciudadanos)
 # pueden construir y usar cosas dentro.

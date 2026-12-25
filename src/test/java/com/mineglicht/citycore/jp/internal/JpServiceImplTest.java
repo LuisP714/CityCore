@@ -46,7 +46,7 @@ class JpServiceImplTest {
         database.open();
         new MigrationRunner(database).migrate(JpRepository.MODULE_ID, JpRepository.MIGRATIONS).join();
         jp = newService();
-        jp.putLoaded(ANA, 10);
+        jp.putLoaded(new JpRepository.Row(ANA, 10, 10));
     }
 
     @AfterEach
@@ -124,22 +124,84 @@ class JpServiceImplTest {
     @Test
     void laCargaNoPisaLoQueHayEnMemoria() {
         jp.add(ANA, 5, "x"); // 15 en memoria, aún sin guardar
-        jp.putLoaded(ANA, 10); // una lectura vieja de la base de datos
+        jp.putLoaded(new JpRepository.Row(ANA, 10, 10)); // una lectura vieja de la base de datos
         assertEquals(15, jp.getBalance(ANA));
     }
 
     @Test
     void seGuardaYSeVuelveALeer() {
         jp.add(ANA, 5, "x");
-        jp.putLoaded(LUIS, 0);
+        jp.putLoaded(JpRepository.Row.empty(LUIS));
         jp.set(LUIS, 7, "x");
         saver.saveNow().join();
 
-        assertEquals(15, database.submit(c -> repository.load(c, ANA)).join());
-        Map<UUID, Long> both = database.submit(c -> repository.loadMany(c, List.of(ANA, LUIS))).join();
-        assertEquals(Map.of(ANA, 15L, LUIS, 7L), both);
-        assertEquals(0, database.submit(c -> repository.load(c, UUID.randomUUID())).join(),
-                "Sin fila = 0 JP");
+        assertEquals(new JpRepository.Row(ANA, 15, 15), database.submit(c -> repository.load(c, ANA)).join());
+        Map<UUID, JpRepository.Row> both = database.submit(c -> repository.loadMany(c, List.of(ANA, LUIS))).join();
+        assertEquals(Map.of(ANA, new JpRepository.Row(ANA, 15, 15), LUIS, new JpRepository.Row(LUIS, 7, 0)), both);
+        UUID nobody = UUID.randomUUID();
+        assertEquals(JpRepository.Row.empty(nobody), database.submit(c -> repository.load(c, nobody)).join(),
+                "Sin fila = 0 JP y 0 ganados");
+    }
+
+    // ---------- Total ganado (paso 6.0) ----------
+
+    @Test
+    void sumarSubeElSaldoYElTotal() {
+        jp.add(ANA, 5, "minería");
+        assertEquals(15, jp.getBalance(ANA));
+        assertEquals(15, jp.getTotalEarned(ANA));
+    }
+
+    @Test
+    void gastarNoBajaElTotal() {
+        jp.add(ANA, 5, "minería");
+        jp.spend(ANA, 12, "picar diamante");
+        assertEquals(3, jp.getBalance(ANA));
+        assertEquals(15, jp.getTotalEarned(ANA));
+    }
+
+    @Test
+    void lasCorreccionesDelAdminNoTocanElTotal() {
+        jp.set(ANA, 500, "admin");
+        assertEquals(10, jp.getTotalEarned(ANA), "set no son JP ganados");
+        jp.take(ANA, 400, "admin");
+        assertEquals(10, jp.getTotalEarned(ANA), "take no baja el historial");
+        assertEquals(100, jp.getBalance(ANA));
+    }
+
+    @Test
+    void conElSaldoAlMaximoElTotalSigueSubiendoSinEvento() {
+        jp.set(ANA, Long.MAX_VALUE, "x");
+        events.clear();
+        jp.add(ANA, 5, "x");
+        assertEquals(15, jp.getTotalEarned(ANA));
+        assertTrue(events.isEmpty(), "El saldo no cambió: no hay JpChanged");
+        assertTrue(jp.snapshot() != null, "Pero el total sí se guarda");
+    }
+
+    @Test
+    void totalDeUnJugadorNoCargado() {
+        assertThrows(IllegalStateException.class, () -> jp.getTotalEarned(LUIS));
+    }
+
+    @Test
+    void laMigracionDosDejaLosSaldosAnterioresConTotalCero() {
+        // Una base de datos con solo la migración 1 y un saldo guardado, como antes del paso 6.0.
+        DatabaseProvider old = new DatabaseProvider(folder.resolve("old.db"), LOGGER);
+        old.open();
+        try {
+            MigrationRunner runner = new MigrationRunner(old);
+            runner.migrate(JpRepository.MODULE_ID, JpRepository.MIGRATIONS.subList(0, 1)).join();
+            old.execute(c -> {
+                try (var s = c.createStatement()) {
+                    s.executeUpdate("INSERT INTO jp_balances (player_id, balance) VALUES ('" + ANA + "', 42)");
+                }
+            }).join();
+            runner.migrate(JpRepository.MODULE_ID, JpRepository.MIGRATIONS).join();
+            assertEquals(new JpRepository.Row(ANA, 42, 0), old.submit(c -> repository.load(c, ANA)).join());
+        } finally {
+            old.close();
+        }
     }
 
     @Test

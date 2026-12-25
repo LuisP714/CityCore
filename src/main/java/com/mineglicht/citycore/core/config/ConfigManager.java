@@ -14,7 +14,8 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /**
- * Única puerta de entrada a config.yml.
+ * Lectura de un archivo de configuración YAML: config.yml (core) y los archivos
+ * propios de algunos módulos (economy.yml). Una instancia por archivo.
  *
  * Los módulos piden los valores aquí (por ejemplo getInt("siege.attack-timer"))
  * en lugar de escribir números en el código. Si falta una clave o tiene un tipo
@@ -22,8 +23,8 @@ import org.bukkit.configuration.file.YamlConfiguration;
  */
 public class ConfigManager {
 
-    private static final String FILE_NAME = "config.yml";
-
+    /** Nombre del archivo ("config.yml", "economy.yml"…), para los mensajes de error. */
+    private final String fileName;
     private final Path file;
     private final Supplier<InputStream> bundledDefaults;
 
@@ -32,15 +33,16 @@ public class ConfigManager {
     private volatile YamlConfiguration config;
 
     /**
-     * @param file            ruta de config.yml en la carpeta del plugin
-     * @param bundledDefaults abre el config.yml que va dentro del .jar
+     * @param file            ruta del archivo en la carpeta del plugin (su nombre sale en los errores)
+     * @param bundledDefaults abre el archivo del mismo nombre que va dentro del .jar
      */
     public ConfigManager(Path file, Supplier<InputStream> bundledDefaults) {
         this.file = file;
+        this.fileName = file.getFileName().toString();
         this.bundledDefaults = bundledDefaults;
     }
 
-    /** Crea config.yml si no existe (copiando el del .jar) y lo lee. */
+    /** Crea el archivo si no existe (copiando el del .jar) y lo lee. */
     public void load() {
         if (!Files.exists(file)) {
             copyBundledFile();
@@ -49,7 +51,7 @@ public class ConfigManager {
     }
 
     /**
-     * Vuelve a leer config.yml. Si el archivo tiene un error, lanza una excepción
+     * Vuelve a leer el archivo. Si tiene un error, lanza una excepción
      * y se sigue usando la configuración anterior.
      */
     public void reload() {
@@ -62,6 +64,15 @@ public class ConfigManager {
             throw wrongType(path, "un número entero");
         }
         return number;
+    }
+
+    /** Entero que puede pasar de 2 147 483 647 (por ejemplo, cantidades de dinero). */
+    public long getLong(String path) {
+        Object value = require(path);
+        if (!(value instanceof Integer) && !(value instanceof Long)) {
+            throw wrongType(path, "un número entero");
+        }
+        return ((Number) value).longValue();
     }
 
     /** Acepta enteros y decimales: "8" y "8.5" son válidos. */
@@ -104,18 +115,18 @@ public class ConfigManager {
         }
         Object value = config.get(path);
         if (value == null) {
-            throw new IllegalStateException("Falta la clave '" + path + "' en " + FILE_NAME + ".");
+            throw new IllegalStateException("Falta la clave '" + path + "' en " + fileName + ".");
         }
         return value;
     }
 
-    private static IllegalStateException wrongType(String path, String expected) {
+    private IllegalStateException wrongType(String path, String expected) {
         return new IllegalStateException(
-                "La clave '" + path + "' de " + FILE_NAME + " debe ser " + expected + ".");
+                "La clave '" + path + "' de " + fileName + " debe ser " + expected + ".");
     }
 
     /**
-     * Lee el archivo en una configuración nueva. Además usa el config.yml del .jar
+     * Lee el archivo en una configuración nueva. Además usa el del .jar
      * como respaldo: si al archivo del servidor le falta una clave añadida en una
      * versión posterior del plugin, se toma la del .jar.
      */
@@ -125,14 +136,14 @@ public class ConfigManager {
             yaml.load(file.toFile());
         } catch (IOException | InvalidConfigurationException e) {
             // El mensaje de InvalidConfigurationException incluye la línea y columna del error.
-            throw new IllegalStateException("No se pudo leer " + FILE_NAME + ": " + e.getMessage(), e);
+            throw new IllegalStateException("No se pudo leer " + fileName + ": " + e.getMessage(), e);
         }
 
         YamlConfiguration defaults = new YamlConfiguration();
         try (Reader reader = new InputStreamReader(openBundled(), StandardCharsets.UTF_8)) {
             defaults.load(reader);
         } catch (IOException | InvalidConfigurationException e) {
-            throw new IllegalStateException("El " + FILE_NAME + " del .jar está dañado: " + e.getMessage(), e);
+            throw new IllegalStateException("El " + fileName + " del .jar está dañado: " + e.getMessage(), e);
         }
         yaml.setDefaults(defaults);
         return yaml;
@@ -150,7 +161,7 @@ public class ConfigManager {
     private InputStream openBundled() {
         InputStream in = bundledDefaults.get();
         if (in == null) {
-            throw new IllegalStateException("No se encontró " + FILE_NAME + " dentro del .jar.");
+            throw new IllegalStateException("No se encontró " + fileName + " dentro del .jar.");
         }
         return in;
     }

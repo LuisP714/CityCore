@@ -70,7 +70,8 @@ class ExpansionServiceTest {
     private final List<Event> events = new ArrayList<>();
     private final YamlConfiguration sizeTable = new YamlConfiguration();
     private int maxPerCommand = 16;
-    private double price = 8;
+    private double price = 8; // precio del nivel 1
+    private int level = 1;   // nivel de la ciudad
 
     private TerritoryServiceImpl territories;
     private CityServiceImpl cities;
@@ -85,8 +86,8 @@ class ExpansionServiceTest {
                 () -> 0, () -> 50, () -> 50, this::cutsHouse);
         cities = new CityServiceImpl(new CityRepository(), new CapacityManager(() -> 20, Optional::empty),
                 () -> 4, territories, residence, cityId -> 1, events::add, () -> Instant.EPOCH);
-        expansion = new ExpansionService(cities, territories, cityId -> 1, economy, residence,
-                () -> maxPerCommand, () -> price, events::add, LOGGER);
+        expansion = new ExpansionService(cities, territories, cityId -> level, economy, residence,
+                () -> maxPerCommand, lvl -> lvl == 1 ? price : 7, events::add, LOGGER);
         city = cities.createCity("Lugo", CENTER);
         events.clear();
     }
@@ -190,11 +191,18 @@ class ExpansionServiceTest {
     @Test
     void costeRedondeadoHaciaArriba() {
         price = 0.1;
-        assertEquals(3, expansion.cost(1, 30), "0.1 × 30 = 3 exacto (con double saldría 3.0000000000000004 → 4)");
+        assertEquals(3, expansion.cost(1, 30, 1), "0.1 × 30 = 3 exacto (con double saldría 3.0000000000000004 → 4)");
         price = 2.5;
-        assertEquals(8, expansion.cost(1, 3), "7.5 → 8");
+        assertEquals(8, expansion.cost(1, 3, 1), "7.5 → 8");
         price = 0;
-        assertEquals(0, expansion.cost(16, 100));
+        assertEquals(0, expansion.cost(16, 100, 1));
+    }
+
+    @Test
+    void elPrecioPorBloqueDependeDelNivelDeLaCiudad() {
+        level = 2;
+        ExpansionService.Result result = expansion.expand(city.id(), Direction.NORTH, 10);
+        assertEquals(3500, result.cost(), "10 bloques × lado de 50 × 7 (precio del nivel 2)");
     }
 
     @Test
