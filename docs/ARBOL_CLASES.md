@@ -84,7 +84,13 @@ com.mineglicht.citycore
 │       ├── EconomyDataParticipant        al eliminar una ciudad, su fondo vuelve al tesoro
 │       ├── CoinRepository                tablas economy_balances, economy_city_funds y economy_treasury
 │       ├── AccountListener               abre la cuenta de cada jugador nuevo
-│       └── commands/ MoneyCommand, FundCommand, TreasuryCommand, EconomyCommands   /cc money, /cc fund, /cc treasury
+│       ├── commands/ MoneyCommand, FundCommand, TreasuryCommand, EconomyCommands   /cc money, /cc fund, /cc treasury
+│       └── vault/                        proveedor de economía en VaultUnlocked (solo si Vault está)
+│           ├── VaultHook                 registra las dos APIs con prioridad máxima
+│           ├── VaultCoins                lógica común: cobros al tesoro, pagos del tesoro, redondeo, cuentas
+│           ├── LegacyVaultEconomy        API antigua (Vault 1: Residence, tiendas)
+│           ├── ModernVaultEconomy        API moderna (vault2)
+│           └── VaultText                 nombre de la moneda y errores (messages.yml, texto plano)
 │
 ├── progression/                          SYS-06 (stub)
 │   ├── api/ CityLevelService, events/ CityLevelChanged

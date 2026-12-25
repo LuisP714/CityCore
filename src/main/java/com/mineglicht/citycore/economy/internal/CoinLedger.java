@@ -24,7 +24,9 @@ import com.mineglicht.citycore.core.storage.DatabaseProvider.SqlAction;
  *   jugador o ciudad): así se puede consultar y pagar a jugadores desconectados
  *   (Vault, paso 6.4) sin leer la base de datos en el hilo principal.
  * - Una ciudad sin fondo guardado tiene 0: el fondo se crea con el primer ingreso.
- * - Solo se usa en el hilo principal.
+ * - Hilos: casi todo ocurre en el hilo principal, pero algunos plugins llaman a
+ *   Vault desde otros hilos. Por eso los métodos públicos son synchronized: si
+ *   dos hilos llegan a la vez, uno espera al otro (sin competencia cuesta nanosegundos).
  * - Se guarda con el AsyncSaver: solo lo que cambió, en una misma transacción.
  */
 public class CoinLedger implements AsyncSaver.SaveParticipant {
@@ -69,7 +71,7 @@ public class CoinLedger implements AsyncSaver.SaveParticipant {
      * Pone en memoria lo leído de la base de datos. Si el tesoro aún no existe
      * (primer arranque), se crea con base: ese dinero es el primero del juego.
      */
-    public void load(Map<UUID, Long> storedBalances, Map<UUID, Long> storedFunds,
+    public synchronized void load(Map<UUID, Long> storedBalances, Map<UUID, Long> storedFunds,
                      Optional<CoinRepository.Treasury> storedTreasury, long base) {
         requireNonNegative(base);
         balances.clear();
@@ -90,41 +92,47 @@ public class CoinLedger implements AsyncSaver.SaveParticipant {
     // ---------- Consultas ----------
 
     /** true si el jugador ya tiene cuenta (entró alguna vez desde que existe la economía). */
-    public boolean hasAccount(UUID playerId) {
+    public synchronized boolean hasAccount(UUID playerId) {
         requireLoaded();
         return balances.containsKey(playerId);
     }
 
     /** Saldo del jugador (0 si no tiene cuenta). */
-    public long balance(UUID playerId) {
+    public synchronized long balance(UUID playerId) {
         requireLoaded();
         return balances.getOrDefault(playerId, 0L);
     }
 
     /** Fondo colectivo de la ciudad (0 si nunca tuvo). */
-    public long fund(UUID cityId) {
+    public synchronized long fund(UUID cityId) {
         requireLoaded();
         return funds.getOrDefault(cityId, 0L);
     }
 
     /** true si queda un fondo guardado de la ciudad (aunque sea 0). */
-    public boolean hasFund(UUID cityId) {
+    public synchronized boolean hasFund(UUID cityId) {
         requireLoaded();
         return funds.containsKey(cityId);
     }
 
-    public long treasury() {
+    /** Ids de todas las cuentas (copia). */
+    public synchronized List<UUID> accountIds() {
+        requireLoaded();
+        return List.copyOf(balances.keySet());
+    }
+
+    public synchronized long treasury() {
         requireLoaded();
         return treasury;
     }
 
-    public long totalIssued() {
+    public synchronized long totalIssued() {
         requireLoaded();
         return totalIssued;
     }
 
     /** Comprueba el total. Recorre todos los saldos: solo al arrancar y por comando, nunca durante el juego. */
-    public Audit audit() {
+    public synchronized Audit audit() {
         requireLoaded();
         return new Audit(treasury, sum(balances), sum(funds), totalIssued);
     }
@@ -146,7 +154,7 @@ public class CoinLedger implements AsyncSaver.SaveParticipant {
      *
      * @return lo que recibió el jugador, o vacío si ya tenía cuenta
      */
-    public Optional<Long> openAccount(UUID playerId, long perNewPlayer, long startingBalance) {
+    public synchronized Optional<Long> openAccount(UUID playerId, long perNewPlayer, long startingBalance) {
         requireNonNegative(perNewPlayer);
         requireNonNegative(startingBalance);
         if (hasAccount(playerId)) {
@@ -166,7 +174,7 @@ public class CoinLedger implements AsyncSaver.SaveParticipant {
      *
      * @return true si se pagó
      */
-    public boolean payFromTreasury(UUID playerId, long amount) {
+    public synchronized boolean payFromTreasury(UUID playerId, long amount) {
         requireNonNegative(amount);
         requireAccount(playerId);
         if (treasury < amount) {
@@ -183,7 +191,7 @@ public class CoinLedger implements AsyncSaver.SaveParticipant {
      *
      * @return true si se cobró
      */
-    public boolean payToTreasury(UUID playerId, long amount) {
+    public synchronized boolean payToTreasury(UUID playerId, long amount) {
         requireNonNegative(amount);
         requireAccount(playerId);
         long balance = balance(playerId);
@@ -196,6 +204,27 @@ public class CoinLedger implements AsyncSaver.SaveParticipant {
         return true;
     }
 
+    /**
+     * Crea una cuenta vacía SIN emitir dinero: para cuentas que otros plugins crean
+     * por Vault y que no son de un jugador real (bancos, jugadores que nunca entraron).
+     *
+     * @return true si se creó (false si ya existía)
+     */
+    public synchronized boolean createEmptyAccount(UUID accountId) {
+        if (hasAccount(accountId)) {
+            return false;
+        }
+        setBalance(accountId, 0);
+        return true;
+    }
+
+    /** Sanción: quita hasta amount (sin bajar de 0) para el tesoro, en un solo paso. @return lo que se quitó */
+    public synchronized long takeToTreasury(UUID playerId, long amount) {
+        long taken = Math.min(amount, balance(playerId));
+        payToTreasury(playerId, taken);
+        return taken;
+    }
+
     // ---------- Fondos de las ciudades ----------
 
     /**
@@ -204,7 +233,7 @@ public class CoinLedger implements AsyncSaver.SaveParticipant {
      *
      * @return true si se cobró
      */
-    public boolean fundToTreasury(UUID cityId, long amount) {
+    public synchronized boolean fundToTreasury(UUID cityId, long amount) {
         requireNonNegative(amount);
         long fund = fund(cityId);
         if (fund < amount) {
@@ -215,13 +244,20 @@ public class CoinLedger implements AsyncSaver.SaveParticipant {
         return true;
     }
 
+    /** Quita hasta amount (sin bajar de 0) del fondo para el tesoro, en un solo paso. @return lo que se quitó */
+    public synchronized long takeFundToTreasury(UUID cityId, long amount) {
+        long taken = Math.min(amount, fund(cityId));
+        fundToTreasury(cityId, taken);
+        return taken;
+    }
+
     /**
      * Paga del tesoro al fondo de la ciudad (devolución de un cobro, premios).
      * Todo o nada: si el tesoro no llega, no cambia nada.
      *
      * @return true si se pagó
      */
-    public boolean treasuryToFund(UUID cityId, long amount) {
+    public synchronized boolean treasuryToFund(UUID cityId, long amount) {
         requireNonNegative(amount);
         requireLoaded();
         if (treasury < amount) {
@@ -237,7 +273,7 @@ public class CoinLedger implements AsyncSaver.SaveParticipant {
      *
      * @return true si se pasó
      */
-    public boolean donate(UUID playerId, UUID cityId, long amount) {
+    public synchronized boolean donate(UUID playerId, UUID cityId, long amount) {
         requireNonNegative(amount);
         requireAccount(playerId);
         long balance = balance(playerId);
@@ -255,7 +291,7 @@ public class CoinLedger implements AsyncSaver.SaveParticipant {
      *
      * @return lo que volvió al tesoro
      */
-    public long closeFund(UUID cityId) {
+    public synchronized long closeFund(UUID cityId) {
         Long fund = funds.remove(cityId);
         if (fund == null) {
             return 0;
@@ -305,7 +341,7 @@ public class CoinLedger implements AsyncSaver.SaveParticipant {
     // ---------- Guardado (AsyncSaver) ----------
 
     @Override
-    public SqlAction snapshot() {
+    public synchronized SqlAction snapshot() {
         if (dirtyBalances.isEmpty() && dirtyFunds.isEmpty() && deletedFunds.isEmpty() && !treasuryDirty) {
             return null;
         }
@@ -342,7 +378,7 @@ public class CoinLedger implements AsyncSaver.SaveParticipant {
     }
 
     @Override
-    public void onSaveFailed() {
+    public synchronized void onSaveFailed() {
         dirtyBalances.addAll(lastBalances);
         for (UUID id : lastFunds) {
             if (funds.containsKey(id)) { // si se cerró después, ya está apuntado para borrar

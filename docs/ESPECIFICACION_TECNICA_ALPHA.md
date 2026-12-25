@@ -368,6 +368,14 @@ Plan de la Fase 2 en `docs/FLUJO_TRABAJO_FASE2.md` (paso 6). Todo lo que es dine
 - Al eliminar una ciudad, `EconomyDataParticipant` devuelve su fondo al tesoro y borra la fila (el dinero no se destruye).
 - La economía no depende del módulo de ciudades (las ciudades dependen de ella): los comandos piden `CityService` al `ServiceRegistry` en cada uso.
 
+### Vault (paso 6.4)
+- CityCore se registra como proveedor de economía en VaultUnlocked (`net.milkbowl.vault:VaultUnlockedAPI` 2.21, `provided`, repositorio CodeMC; el plugin se llama `Vault`, en `softdepend`). VaultUnlocked no traduce entre su API moderna (`vault2`) y la antigua (Vault 1, la de Residence y muchas tiendas), así que se registran **las dos**, con prioridad máxima (gana a la economía propia de EssentialsX). Si Vault no está, se avisa en la consola y la economía de CityCore funciona igual.
+- Cobros de otros plugins (`withdraw`): del jugador al tesoro, todo o nada. Pagos (`deposit`): del tesoro al jugador; si el tesoro no alcanza, el pago falla. Una venta entre jugadores (cobrar y luego pagar) siempre alcanza: el cobro mete el dinero en el tesoro justo antes. Así ningún plugin crea ni destruye dinero.
+- GLICHTCOINS sin decimales (`fractionalDigits` 0): un cobro con decimales se redondea hacia arriba y un pago hacia abajo; la diferencia queda en el tesoro.
+- Cuentas que crean otros plugins: un jugador que ha entrado alguna vez recibe su cuenta normal (suma al tesoro y saldo inicial, como al entrar); cualquier otra cuenta (bancos de otros plugins, nombres que no son jugadores, que se traducen a un id propio) se crea vacía, sin emitir dinero. No se borran ni renombran cuentas.
+- Una sola moneda (`GLICHTCOINS`); sin bancos ni cuentas compartidas. Nombre y formato de la moneda y errores para otros plugins en `messages.yml` (`currency.*`, `vault.*`, texto plano).
+- Hilos: algunos plugins llaman a Vault fuera del hilo principal; los métodos del `CoinLedger` son `synchronized`. Las sanciones del admin (`take`, `take-city`) comprueban y quitan en un solo paso.
+
 ## Contratos entre módulos
 
 - `CityService`: `getCity(id)`, `getCityByKey(key)`, `getCityByPlayer(uuid)`, `getCities()`, `getState(id)`, `setState(id, state, cause)`, `getCapacity()`, `countCitizens(id)`, `canAcceptCitizens(id)`. La expansión no está en la API: solo la usa `/cc expand`, dentro del propio módulo (`ExpansionService`).

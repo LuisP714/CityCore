@@ -29,6 +29,7 @@ import com.mineglicht.citycore.economy.api.EconomyService;
 import com.mineglicht.citycore.economy.internal.commands.FundCommand;
 import com.mineglicht.citycore.economy.internal.commands.MoneyCommand;
 import com.mineglicht.citycore.economy.internal.commands.TreasuryCommand;
+import com.mineglicht.citycore.economy.internal.vault.VaultHook;
 
 /**
  * Módulo de economía (SYS-05).
@@ -56,6 +57,9 @@ public class EconomyModule implements CityModule {
     // Se crea ya en onLoad para registrar EconomyService; los datos se cargan en onEnable
     // (que corre antes que el de los módulos que dependen de este).
     private final CoinLedger ledger = new CoinLedger(repository);
+    // Quita el registro de Vault al apagar (null si Vault no está). Es un Runnable y no un
+    // VaultHook para que esta clase no dependa de las clases de Vault.
+    private Runnable vaultShutdown;
     // volatile: se cambia entero de una vez al recargar.
     private volatile TreasurySettings treasurySettings;
 
@@ -146,10 +150,23 @@ public class EconomyModule implements CityModule {
         commands.register(new FundCommand(ledger, cities, messages, logger));
         commands.register(new TreasuryCommand(ledger, plugin.getServer(), cities, services.get(AuditLog.class),
                 messages));
+
+        // Vault: otros plugins (Residence, tiendas, /pay) usan nuestra moneda.
+        if (plugin.getServer().getPluginManager().isPluginEnabled(VaultHook.VAULT_PLUGIN)) {
+            vaultShutdown = VaultHook.register(plugin, ledger, () -> treasurySettings.perNewPlayer(),
+                    () -> treasurySettings.startingBalance(), messages, logger);
+        } else {
+            logger.warning("Economía: Vault (VaultUnlocked) no está instalado; los demás plugins no verán"
+                    + " los GLICHTCOINS. La economía de CityCore funciona igual.");
+        }
     }
 
     @Override
     public void onDisable() {
+        if (vaultShutdown != null) {
+            vaultShutdown.run();
+            vaultShutdown = null;
+        }
         // El último guardado lo hace CityCore (AsyncSaver.shutdown) después de apagar los módulos.
     }
 

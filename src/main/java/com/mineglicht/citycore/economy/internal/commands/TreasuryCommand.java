@@ -116,8 +116,7 @@ public class TreasuryCommand implements SubCommand {
             }
             messages.send(sender, "treasury.given", "player", name, "amount", value, "balance", ledger.balance(id));
         } else {
-            value = Math.min(value, ledger.balance(id));
-            ledger.payToTreasury(id, value); // siempre alcanza: no se quita más de lo que tiene
+            value = ledger.takeToTreasury(id, value);
             messages.send(sender, "treasury.taken", "player", name, "amount", value, "balance", ledger.balance(id));
         }
         audit.record(sender, "treasury." + (give ? "give" : "take"), "jugador=" + name + " cantidad=" + value
@@ -144,8 +143,7 @@ public class TreasuryCommand implements SubCommand {
             messages.send(sender, "treasury.given-city", "city", city.name(), "amount", value,
                     "fund", ledger.fund(city.id()));
         } else {
-            value = Math.min(value, ledger.fund(city.id()));
-            ledger.fundToTreasury(city.id(), value); // siempre alcanza: no se quita más de lo que tiene
+            value = ledger.takeFundToTreasury(city.id(), value);
             messages.send(sender, "treasury.taken-city", "city", city.name(), "amount", value,
                     "fund", ledger.fund(city.id()));
         }

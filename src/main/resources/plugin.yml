@@ -5,7 +5,7 @@ api-version: '26.3'
 
 # Opcionales: si están instalados, arrancan antes que CITYCORE.
 # WorldGuard (con WorldEdit) protege el territorio de cada ciudad; Residence, las casas de los jugadores.
-softdepend: [WorldGuard, Residence]
+softdepend: [WorldGuard, Residence, Vault]
 
 description: Modular city management system.
 author: Mineglicht

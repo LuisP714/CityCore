@@ -226,6 +226,20 @@ border:
   other-world: "<prefix><dark_purple><light_purple><city></light_purple> está en otro mundo (<light_purple><world></light_purple>)."
   # <city>, <territory>
   showing: "<prefix><light_purple>Borde de <aqua><city></aqua>: <aqua><territory>"
+# Moneda tal como la ven los demás plugins por Vault (texto plano: sin colores ni <prefix>).
+currency:
+  singular: "GLICHTCOIN"
+  plural: "GLICHTCOINS"
+  # <amount>
+  format: "<amount> GC"
+# Errores que devuelve la economía a otros plugins por Vault (pueden enseñarlos al jugador; texto plano).
+vault:
+  negative: "La cantidad no puede ser negativa."
+  no-account: "El jugador no tiene cuenta de GLICHTCOINS."
+  insufficient-funds: "No hay saldo suficiente."
+  treasury-empty: "El tesoro del Estado no tiene fondos para este pago."
+  not-supported: "CityCore no tiene bancos ni cuentas compartidas: las ciudades usan su fondo colectivo."
+  unknown-currency: "Moneda desconocida: CityCore solo usa GLICHTCOINS por Vault."
 # GLICHTCOINS (GC): saldo de los jugadores
 money:
   # <amount>
