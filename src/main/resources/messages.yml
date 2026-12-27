@@ -72,6 +72,7 @@ help:
     money: "Muestra tu saldo de GLICHTCOINS"
     fund: "Fondo de tu ciudad y donaciones"
     treasury: "Tesoro del Estado: estado, premios y sanciones"
+    gm: "Muestra tu saldo de GLICHTMINES"
     citizen: "Consulta, asigna o quita la ciudad de un jugador"
     siege: "Estado del asedio de una ciudad"
     golems: "Lista, recoloca o repone los Gólems de una ciudad"
@@ -276,6 +277,20 @@ fund:
   not-enough: "<prefix><dark_purple>No tienes suficiente: tu saldo es <light_purple><balance> GC</light_purple>."
   # <city>, <amount>, <fund>, <balance>
   deposited: "<prefix><light_purple>Donaste <aqua><amount> GC</aqua> al fondo de <aqua><city></aqua>. <dark_gray>Fondo: </dark_gray><aqua><fund> GC</aqua><dark_gray> · Tu saldo: </dark_gray><aqua><balance> GC"
+# GLICHTMINES (GM): moneda de la tienda web, aparte de los GLICHTCOINS
+gm:
+  # <amount>
+  balance: "<prefix><light_purple>Tienes <aqua><amount> GM</aqua>."
+  # <player>, <amount>
+  balance-other: "<prefix><aqua><player></aqua><light_purple> tiene <aqua><amount> GM</aqua>."
+  # <player>
+  unknown-player: "<prefix><dark_purple>No se conoce al jugador '<light_purple><player></light_purple>'. Usa su UUID si aún no ha entrado al servidor."
+  console-only: "<prefix><dark_purple>Los GLICHTMINES solo se entregan o retiran desde la consola (tienda web)."
+  # <player>, <amount>, <balance>
+  given: "<prefix><light_purple>Se entregaron <aqua><amount> GM</aqua> a <aqua><player></aqua>. <dark_gray>Saldo: </dark_gray><aqua><balance> GM"
+  taken: "<prefix><light_purple>Se retiraron <aqua><amount> GM</aqua> a <aqua><player></aqua>. <dark_gray>Saldo: </dark_gray><aqua><balance> GM"
+  # <amount>, <balance> (al jugador, si está conectado)
+  received: "<prefix><light_purple>¡Recibiste <aqua><amount> GM</aqua>! Gracias por tu compra. <dark_gray>Saldo: </dark_gray><aqua><balance> GM"
 # JP (Job Points)
 jp:
   # <amount> (saldo), <total> (JP ganados en total)

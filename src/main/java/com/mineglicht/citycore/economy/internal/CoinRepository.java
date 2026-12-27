@@ -18,7 +18,8 @@ import com.mineglicht.citycore.core.storage.MigrationRunner;
 /**
  * Tablas economy_balances (saldo de GLICHTCOINS de cada jugador),
  * economy_city_funds (fondo colectivo de cada ciudad) y
- * economy_treasury (una sola fila: el tesoro del Estado). Solo se usa desde
+ * economy_treasury (una sola fila: el tesoro del Estado) y economy_premium
+ * (GLICHTMINES de cada jugador, que se guardan uno a uno al momento). Solo se usa desde
  * el hilo de la base de datos.
  *
  * No implementa Repository: son tablas que se guardan juntas (en la misma
@@ -53,6 +54,10 @@ public class CoinRepository {
             // 3 (paso 6.3): fondo colectivo de cada ciudad. Una ciudad sin fila tiene 0.
             MigrationRunner.sql("CREATE TABLE economy_city_funds ("
                     + "city_id TEXT PRIMARY KEY, "
+                    + "balance INTEGER NOT NULL CHECK (balance >= 0))"),
+            // 4 (paso 6.7): GLICHTMINES, la moneda que se compra en la tienda web. Fuera del tesoro.
+            MigrationRunner.sql("CREATE TABLE economy_premium ("
+                    + "player_id TEXT PRIMARY KEY, "
                     + "balance INTEGER NOT NULL CHECK (balance >= 0))"));
 
     /** Todos los saldos (se cargan al arrancar: Vault los consulta también de jugadores desconectados). */
@@ -143,6 +148,31 @@ public class CoinRepository {
                         + "total_issued = excluded.total_issued")) {
             s.setLong(1, treasury.balance());
             s.setLong(2, treasury.totalIssued());
+            s.executeUpdate();
+        }
+    }
+
+    // ---------- GLICHTMINES ----------
+
+    /** Todos los saldos de GLICHTMINES. */
+    public Map<UUID, Long> loadPremium(Connection connection) throws SQLException {
+        Map<UUID, Long> result = new HashMap<>();
+        try (Statement s = connection.createStatement();
+             ResultSet r = s.executeQuery("SELECT player_id, balance FROM economy_premium")) {
+            while (r.next()) {
+                result.put(UUID.fromString(r.getString(1)), r.getLong(2));
+            }
+        }
+        return result;
+    }
+
+    /** Inserta o actualiza el saldo de GLICHTMINES de un jugador. */
+    public void savePremium(Connection connection, UUID playerId, long balance) throws SQLException {
+        try (PreparedStatement s = connection.prepareStatement(
+                "INSERT INTO economy_premium (player_id, balance) VALUES (?, ?) "
+                        + "ON CONFLICT(player_id) DO UPDATE SET balance = excluded.balance")) {
+            s.setString(1, playerId.toString());
+            s.setLong(2, balance);
             s.executeUpdate();
         }
     }

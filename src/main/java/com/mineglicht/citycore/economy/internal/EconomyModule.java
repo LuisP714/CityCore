@@ -28,6 +28,7 @@ import com.mineglicht.citycore.economy.api.EconomyCosts;
 import com.mineglicht.citycore.economy.api.EconomyService;
 import com.mineglicht.citycore.economy.internal.commands.FundCommand;
 import com.mineglicht.citycore.economy.internal.commands.MoneyCommand;
+import com.mineglicht.citycore.economy.internal.commands.PremiumCommand;
 import com.mineglicht.citycore.economy.internal.commands.TreasuryCommand;
 import com.mineglicht.citycore.economy.internal.vault.VaultHook;
 
@@ -40,6 +41,7 @@ import com.mineglicht.citycore.economy.internal.vault.VaultHook;
  * - GLICHTCOINS de los jugadores, fondos de las ciudades y tesoro del Estado
  *   (CoinLedger), en memoria desde el arranque. El fondo de las ciudades se
  *   ofrece a los demás módulos como EconomyService (CityFundService).
+ * - GLICHTMINES (PremiumLedger): moneda de la tienda web, aparte del tesoro.
  */
 public class EconomyModule implements CityModule {
 
@@ -119,6 +121,8 @@ public class EconomyModule implements CityModule {
         Map<UUID, Long> balances = database.submit(repository::loadBalances).join();
         Map<UUID, Long> funds = database.submit(repository::loadFunds).join();
         Optional<CoinRepository.Treasury> treasury = database.submit(repository::loadTreasury).join();
+        PremiumLedger premium = new PremiumLedger(repository, database, logger);
+        premium.load(database.submit(repository::loadPremium).join());
         ledger.load(balances, funds, treasury, treasurySettings.base());
         services.get(AsyncSaver.class).register(ID, ledger);
         services.get(CityDataRegistry.class).register(new EconomyDataParticipant(ledger, logger));
@@ -126,7 +130,8 @@ public class EconomyModule implements CityModule {
         CoinLedger.Audit audit = ledger.audit();
         if (audit.balanced()) {
             logger.info("Economía: " + balances.size() + " cuentas y " + funds.size() + " fondos de ciudad; tesoro "
-                    + audit.treasury() + ", dinero total " + audit.totalIssued() + " (cuadra).");
+                    + audit.treasury() + ", dinero total " + audit.totalIssued() + " (cuadra); " + premium.size()
+                    + " saldos de GLICHTMINES.");
         } else {
             logger.severe("Economía: el dinero NO cuadra: tesoro " + audit.treasury() + " + saldos "
                     + audit.balances() + " + fondos " + audit.funds() + " ≠ total emitido " + audit.totalIssued()
@@ -150,6 +155,7 @@ public class EconomyModule implements CityModule {
         commands.register(new FundCommand(ledger, cities, messages, logger));
         commands.register(new TreasuryCommand(ledger, plugin.getServer(), cities, services.get(AuditLog.class),
                 messages));
+        commands.register(new PremiumCommand(premium, plugin.getServer(), services.get(AuditLog.class), messages));
 
         // Vault: otros plugins (Residence, tiendas, /pay) usan nuestra moneda.
         if (plugin.getServer().getPluginManager().isPluginEnabled(VaultHook.VAULT_PLUGIN)) {

@@ -376,6 +376,14 @@ Plan de la Fase 2 en `docs/FLUJO_TRABAJO_FASE2.md` (paso 6). Todo lo que es dine
 - Una sola moneda (`GLICHTCOINS`); sin bancos ni cuentas compartidas. Nombre y formato de la moneda y errores para otros plugins en `messages.yml` (`currency.*`, `vault.*`, texto plano).
 - Hilos: algunos plugins llaman a Vault fuera del hilo principal; los métodos del `CoinLedger` son `synchronized`. Las sanciones del admin (`take`, `take-city`) comprueban y quitan en un solo paso.
 
+### Venta y compra al Estado (pasos 6.5 y 6.6): en prueba
+- Antes de programar un mercado propio se prueba **ChestShop** con los GLICHTCOINS por Vault: las tiendas del servidor (`Admin Shop`, con la cuenta del servidor de ChestShop vacía) pagan desde el tesoro y cobran para el tesoro, así que el dinero sigue cuadrando. Si basta, estos pasos no se programan o se reducen a lo que falte (por ejemplo, el impuesto al fondo de la ciudad escuchando la venta de ChestShop). Ver `docs/FLUJO_TRABAJO_FASE2.md`.
+
+### GLICHTMINES (paso 6.7)
+- Moneda que se compra con dinero real en la tienda web. Va **aparte** de los GLICHTCOINS: no sale del tesoro, no entra en la comprobación del total, no está en Vault y no se cambia por GLICHTCOINS (normas de Mojang). Pueden crearse sin límite: no intervienen en la economía del servidor. Su uso se define en otra fase; por eso aún no tienen interfaz en `api/`.
+- `PremiumLedger`: saldos (`long`, nunca negativos) en `economy_premium` (migración 4 del módulo), todos en memoria desde el arranque. **Cada cambio se escribe al momento** en el hilo de la base de datos (no por lotes con el `AsyncSaver`): es dinero real y un apagón no debe hacer perder una compra. Si un guardado falla, la consola dice el saldo correcto.
+- `/cc gm` (`citycore.gm`, todos) muestra tu saldo; `/cc gm <jugador>` (`citycore.admin.gm`) el de otro. `/cc gm give <jugador|uuid> <cantidad> [referencia]` (entrega de la tienda web) y `take` (devoluciones y contracargos, sin bajar de 0) **solo desde la consola o RCON**: ni un admin dentro del juego ni un bloque de comandos puede crear GLICHTMINES. Con el UUID se entregan también a quien aún no ha entrado al servidor; con el nombre, solo a jugadores que el servidor ya conoce. Quedan en la auditoría (`gm.give` / `gm.take`, con la referencia, por ejemplo el número de pedido). Si el jugador está conectado recibe el aviso `gm.received`.
+
 ## Contratos entre módulos
 
 - `CityService`: `getCity(id)`, `getCityByKey(key)`, `getCityByPlayer(uuid)`, `getCities()`, `getState(id)`, `setState(id, state, cause)`, `getCapacity()`, `countCitizens(id)`, `canAcceptCitizens(id)`. La expansión no está en la API: solo la usa `/cc expand`, dentro del propio módulo (`ExpansionService`).

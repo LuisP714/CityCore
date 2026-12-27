@@ -34,6 +34,9 @@ permissions:
   citycore.fund:
     description: Ver el fondo de tu ciudad y donarle GLICHTCOINS con /cc fund.
     default: true
+  citycore.gm:
+    description: Ver tu saldo de GLICHTMINES con /cc gm.
+    default: true
   citycore.siege:
     description: Ver el estado del asedio de una ciudad con /cc siege.
     default: true
@@ -53,6 +56,7 @@ permissions:
       citycore.admin.golems: true
       citycore.admin.residence: true
       citycore.admin.treasury: true
+      citycore.admin.gm: true
   citycore.admin.reload:
     description: Recargar config.yml con /cc reload.
     default: op
@@ -88,6 +92,9 @@ permissions:
     default: op
   citycore.admin.treasury:
     description: Ver el tesoro y el saldo de cualquier jugador, y mover GLICHTCOINS entre el tesoro y un jugador o el fondo de una ciudad con /cc treasury.
+    default: op
+  citycore.admin.gm:
+    description: Ver el saldo de GLICHTMINES de cualquier jugador con /cc gm <jugador> (entregar y retirar es solo desde la consola).
     default: op
   # Nadie lo tiene por defecto (tampoco los OP): si no, al probar en supervivencia nunca se cobraría.
   # El modo creativo ya ignora requisitos y costes.

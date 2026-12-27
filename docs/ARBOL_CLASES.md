@@ -82,9 +82,10 @@ com.mineglicht.citycore
 │       ├── CoinLedger                    GLICHTCOINS de jugadores, fondos de ciudades y tesoro, en memoria (el dinero no se crea)
 │       ├── CityFundService               EconomyService real: fondo de cada ciudad (cobros al tesoro)
 │       ├── EconomyDataParticipant        al eliminar una ciudad, su fondo vuelve al tesoro
-│       ├── CoinRepository                tablas economy_balances, economy_city_funds y economy_treasury
+│       ├── CoinRepository                tablas economy_balances, economy_city_funds, economy_treasury y economy_premium
 │       ├── AccountListener               abre la cuenta de cada jugador nuevo
-│       ├── commands/ MoneyCommand, FundCommand, TreasuryCommand, EconomyCommands   /cc money, /cc fund, /cc treasury
+│       ├── PremiumLedger                 GLICHTMINES (tienda web): aparte del tesoro, cada cambio se guarda al momento
+│       ├── commands/ MoneyCommand, FundCommand, TreasuryCommand, PremiumCommand, EconomyCommands   /cc money, fund, treasury, gm
 │       └── vault/                        proveedor de economía en VaultUnlocked (solo si Vault está)
 │           ├── VaultHook                 registra las dos APIs con prioridad máxima
 │           ├── VaultCoins                lógica común: cobros al tesoro, pagos del tesoro, redondeo, cuentas
