@@ -73,6 +73,7 @@ help:
     fund: "Fondo de tu ciudad y donaciones"
     treasury: "Tesoro del Estado: estado, premios y sanciones"
     gm: "Muestra tu saldo de GLICHTMINES"
+    level: "Nivel de la ciudad y requisitos para subir"
     citizen: "Consulta, asigna o quita la ciudad de un jugador"
     siege: "Estado del asedio de una ciudad"
     golems: "Lista, recoloca o repone los Gólems de una ciudad"
@@ -277,6 +278,42 @@ fund:
   not-enough: "<prefix><dark_purple>No tienes suficiente: tu saldo es <light_purple><balance> GC</light_purple>."
   # <city>, <amount>, <fund>, <balance>
   deposited: "<prefix><light_purple>Donaste <aqua><amount> GC</aqua> al fondo de <aqua><city></aqua>. <dark_gray>Fondo: </dark_gray><aqua><fund> GC</aqua><dark_gray> · Tu saldo: </dark_gray><aqua><balance> GC"
+# /cc level: nivel de las ciudades (SYS-06)
+level:
+  not-citizen: "<prefix><dark_purple>No perteneces a ninguna ciudad. Usa <light_purple>/cc level \\<ciudad></light_purple> para ver otra."
+  # <city>, <level>, <max>
+  status: "<prefix><aqua><city></aqua><light_purple> está en el nivel <aqua><level></aqua> de <aqua><max></aqua>."
+  # <golem>
+  golem: "<dark_gray>  » <light_purple>Gólem: se puede mejorar hasta el nivel <aqua><golem></aqua>"
+  at-max: "<dark_gray>  » <light_purple>Ya está en el nivel máximo."
+  # <level>
+  no-cost: "<dark_gray>  » <dark_purple>El nivel <light_purple><level></light_purple> no tiene coste configurado: aún no se puede subir."
+  # <level>
+  next: "<dark_gray>  » <light_purple>Para subir al nivel <aqua><level></aqua>:"
+  # <golem> (al subir, el Gólem se podrá mejorar hasta este nivel)
+  unlocks-golem: "<dark_gray>    ★ <light_purple>Desbloquea el Gólem de nivel <aqua><golem></aqua>"
+  state-ok: "<dark_gray>    ✔ <light_purple>La ciudad está Activa"
+  # <state>
+  state-missing: "<dark_gray>    ✘ <dark_purple>La ciudad debe estar Activa (ahora: <light_purple><state></light_purple>)"
+  # <cost>, <fund>
+  cost-ok: "<dark_gray>    ✔ <light_purple>Coste <aqua><cost> GC</aqua> <dark_gray>(fondo: <fund> GC)"
+  cost-missing: "<dark_gray>    ✘ <dark_purple>Coste <light_purple><cost> GC</light_purple>: el fondo tiene <light_purple><fund> GC</light_purple>"
+  jp-none: "<dark_gray>    ✔ <light_purple>Sin requisito de JP"
+  # <qualifying> (cuántos cumplen), <required> (cuántos hacen falta), <min> (JP ganados en total), <active> (ciudadanos activos)
+  jp-ok: "<dark_gray>    ✔ <aqua><qualifying></aqua><light_purple> de <aqua><required></aqua> ciudadanos activos con <aqua><min> JP</aqua> ganados <dark_gray>(<active> activos)"
+  jp-missing: "<dark_gray>    ✘ <light_purple><qualifying></light_purple><dark_purple> de <light_purple><required></light_purple> ciudadanos activos con <light_purple><min> JP</light_purple> ganados <dark_gray>(<active> activos)"
+  can-level-up: "<dark_gray>  » <light_purple>¡Cumple todo! Súbela con <aqua>/cc level up</aqua>."
+  # <city>, <state>
+  not-active: "<prefix><dark_purple>No se puede subir de nivel: <light_purple><city></light_purple> está <light_purple><state></light_purple>."
+  in-progress: "<prefix><dark_purple>La ciudad ya está subiendo de nivel; espera un momento."
+  changed: "<prefix><dark_purple>La ciudad cambió mientras se comprobaban los requisitos. Inténtalo de nuevo."
+  error: "<prefix><dark_purple>No se pudo completar la operación. Revisa la consola."
+  # <city>, <level>, <player> (a los ciudadanos conectados)
+  leveled-up: "<prefix><light_purple>¡<aqua><player></aqua> subió <aqua><city></aqua> al nivel <aqua><level></aqua>!"
+  # <city>, <level>
+  set: "<prefix><light_purple>Nivel de <aqua><city></aqua> fijado en <aqua><level></aqua>."
+  # <max>
+  invalid-level: "<prefix><dark_purple>El nivel debe ser un número entre <light_purple>1</light_purple> y <light_purple><max></light_purple>."
 # GLICHTMINES (GM): moneda de la tienda web, aparte de los GLICHTCOINS
 gm:
   # <amount>

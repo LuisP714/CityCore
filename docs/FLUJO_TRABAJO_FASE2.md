@@ -51,8 +51,8 @@ Rama `feature/economy`. Reglas en la propuesta, §2.
 
 Rama `feature/progression`. Reglas en la propuesta, §3.
 
-- [ ] **7.1 Subir de nivel.** `CityLevelService` real en lugar de `StubCityLevelService`. Claves `cities.levels.*`. Comprueba el coste (fondo de la ciudad) y el requisito de JP histórico (porcentaje redondeado hacia arriba); no deja subir En guerra, En recuperación, Inactiva ni Bloqueada; lanza `CityLevelChanged`. Hasta que exista el menú (paso 10) se sube con un comando temporal.
-- [ ] **7.2 Desbloqueos.** Tamaño máximo del territorio (ya existe), precio por bloque según el nivel y nivel máximo del Gólem, que se ofrece en `api/` para que lo lea `security/`.
+- [x] **7.1 Subir de nivel.** *(Hecho: `/cc level [ciudad] | up | set`; requisito de JP solo con los ciudadanos activos y mínimo 1; JP de los desconectados leídos de una vez con `JpService.loadTotalsEarned`; un solo intento a la vez por ciudad.)* `CityLevelService` real en lugar de `StubCityLevelService`. Claves `cities.levels.*`. Comprueba el coste (fondo de la ciudad) y el requisito de JP histórico (porcentaje redondeado hacia arriba); no deja subir En guerra, En recuperación, Inactiva ni Bloqueada; lanza `CityLevelChanged`. Hasta que exista el menú (paso 10) se sube con un comando temporal.
+- [x] **7.2 Desbloqueos.** *(Hecho: `max-golem-level` en `cities.levels` y `CityLevelService.getMaxGolemLevel(cityId)` para el 9.1; territorio y precio por bloque ya dependían del nivel.)* Tamaño máximo del territorio (ya existe), precio por bloque según el nivel y nivel máximo del Gólem, que se ofrece en `api/` para que lo lea `security/`.
 
 **Listo cuando:** una ciudad que cumple los requisitos sube de nivel con el comando, paga con su fondo y ve más barata la expansión; una que no los cumple ve qué le falta.
 
@@ -69,8 +69,8 @@ Rama `feature/items`. Reglas en la propuesta, §7.
 Rama `feature/golem-levels`. Reglas en la propuesta, §5 y §8. Las claves por nivel ya están coordinadas.
 
 - [ ] **9.1 Nivel del Gólem.** Nivel propio de cada ciudad guardado por `security/`; claves `security.golems.levels.*` en lugar de las planas. Mejora pagando con `EconomyService.charge` (stub hasta el 6.3), nunca por encima del nivel máximo que da la ciudad (`CityLevelService`; con el stub, nivel 1), y no durante asedio, vulnerabilidad ni recuperación. La vida conserva su proporción. Se publica en `security/api/` lo que necesita el menú (paso 10): nivel actual, siguiente, coste y si se puede mejorar. Hasta el menú, un comando temporal.
-- [ ] **9.2 Sistema de habilidades.** Paquete compartido (propuesta: `core/ability/`, que es de Lucho: PR pequeño aparte revisado por él). Activadas por eventos, con enfriamiento y aviso previo, nunca revisando entidades en cada tick. Lo reutiliza la infección.
-- [ ] **9.3 Habilidades del Gólem.** Lentitud, empuje en área, invocación, señuelos (matarlos no cuenta para el asedio) y desviar proyectiles. Solo durante un asedio; la configuración asigna cuáles tiene cada nivel. Duraciones y enfriamientos provisionales (decisión 4).
+- [ ] **9.2 Sistema de habilidades.** Paquete compartido (propuesta: `core/ability/`, que es de Lucho: PR pequeño aparte revisado por él). Activadas por eventos, con enfriamiento y aviso previo, nunca revisando entidades en cada tick. Lo reutiliza la infección. **Cada habilidad recibe quién la lanza (`LivingEntity`) sin saber si es un Gólem o un jugador**, y lo que la dispara va aparte: así se reutilizan después en un modo de juego con habilidades (SkyWars competitivo). Las que ponen bloques los devuelven a su estado al terminar, también si el servidor se apaga a mitad.
+- [ ] **9.3 Habilidades del Gólem.** *(Cambio decidido por Lucho, a acordar con Mardaks; ver la especificación, "Habilidades del Gólem".)* La ciudad **compra** las habilidades con el fondo (precio propio de cada una en `costs.golem-abilities.<habilidad>`; Lucho añade su lectura a `EconomyCosts`), cualquier ciudadano, fuera de asedio, vulnerabilidad y recuperación. Nivel 1 sin habilidades; desde el nivel 2, cada nivel desbloquea habilidades en el catálogo y da más espacios (provisional: 0, 2, 4). Compra permanente, sin cambios por ahora. Catálogo amplio (Lentitud, Empuje en área, Invocación, Señuelos, Desviar proyectiles, Muro, Humo, Destello, Onda sísmica, Revelar, Zona de fuego, Curación, Torreta, Atracción); primera tanda, nivel de desbloqueo y precios por decidir (decisión 8). Solo durante un asedio. Duraciones y enfriamientos provisionales (decisión 4). Hasta el menú, un comando temporal para comprar.
 - [ ] **9.4 Modelos.** Después del paso 8.2. El Gólem se vuelve invisible y lleva un *item display* con el `item_model` de su nivel.
 
 **Listo cuando:** una ciudad mejora su Gólem, el Gólem tiene más vida y secundarios, usa sus habilidades en un asedio y se ve con el modelo de su nivel.
@@ -81,7 +81,7 @@ Rama `feature/citymenu`. Reglas en la propuesta, §6. Módulo `citymenu/` (depen
 
 - [ ] **10.1 Bloque de menú.** Se coloca junto al spawn al crear la ciudad (y en las ciudades que no lo tengan al arrancar); no se rompe ni se mueve. Lo abre cualquier ciudadano de esa ciudad.
 - [ ] **10.2 Subir de nivel la ciudad.** Requisitos con su estado («2 de 3 ciudadanos con 4000 JP»), coste y botón. Quita el comando temporal del 7.1.
-- [ ] **10.3 Mejorar la seguridad.** Usa la `api/` del 9.1. Quita el comando temporal del 9.1. En estados que no permiten mejorar, botones bloqueados con su motivo.
+- [ ] **10.3 Mejorar la seguridad.** Usa la `api/` del 9.1. Incluye el catálogo de habilidades del Gólem: las desbloqueadas con su precio, las compradas, los espacios libres y el botón de comprar (usa la `api/` del 9.3). Quita el comando temporal del 9.1. En estados que no permiten mejorar, botones bloqueados con su motivo.
 
 ## Paso 11 — Infección (Mardaks)
 
@@ -100,7 +100,9 @@ Rama `feature/infection`. Reglas en la propuesta, §9. Antes, cerrar la decisió
 | --- | --- | --- | --- |
 | Lucho | `EconomyService` real (hoy stub) | Mardaks, 9.1 | 6.3 |
 | Lucho | Lectura de costes de `economy.yml` (coste del Gólem) | Mardaks, 9.1 | 6.1 |
-| Lucho | Nivel máximo del Gólem según el nivel de la ciudad | Mardaks, 9.1 | 7.2 |
+| Lucho | Nivel máximo del Gólem según el nivel de la ciudad (`CityLevelService.getMaxGolemLevel`, hecho) | Mardaks, 9.1 | 7.2 |
+| Lucho | Precio de cada habilidad (`costs.golem-abilities`, en `EconomyCosts`) | Mardaks, 9.3 | Al empezar el 9.3 |
+| Mardaks | `security/api/` de las habilidades (catálogo, compradas, espacios, comprar) | Lucho, 10.3 | 9.3 |
 | Lucho | Resource pack y `item_model` | Mardaks, 9.4 | 8.2 |
 | Mardaks | `security/api/` del nivel del Gólem | Lucho, 10.3 | 9.1 |
 | Mardaks | Sistema de habilidades en `core/` (PR revisado por Lucho) | Mardaks, 9.3 y 11 | 9.2 |
@@ -111,13 +113,14 @@ Rama `feature/infection`. Reglas en la propuesta, §9. Antes, cerrar la decisió
 | Decisión | Antes del paso |
 | --- | --- |
 | 1. Valores de `economy.yml` y fórmula del precio según existencias | 6.5 (se empieza con valores provisionales) |
-| 2. Si cuentan los ciudadanos inactivos en el requisito de JP | 7.1 |
+| 2. Si cuentan los ciudadanos inactivos en el requisito de JP | **Decidido:** solo cuentan los activos (conectados en los últimos `cities.inactive-after-days` días, 14 provisional), con un mínimo de 1 que cumpla. Explicación en la especificación, "SYS-06 Progresión" |
 | 3. Confirmar unos 3 000 GLICHTCOINS por hora | Después del 6.5, en pruebas |
 | 4. Duración, enfriamiento y fuerza de las habilidades | 9.3 (valores provisionales) |
 | 5. Técnica del bloque de menú y quién hace texturas y modelos | 8.3 |
 | 6. Infección dentro de CityCore o con MythicMobs; tiers; JP de los refuerzos | 11.1 |
 | 7. Números de sistema de los módulos nuevos | 8.1 |
 | Nueva: cobro por Vault que no se puede pagar | 6.4 |
+| 8. Habilidades del Gólem: primera tanda del catálogo, nivel en que se desbloquea cada una y precio de cada una | 9.3 |
 
 ## Git
 

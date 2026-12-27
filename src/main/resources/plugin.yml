@@ -37,6 +37,9 @@ permissions:
   citycore.gm:
     description: Ver tu saldo de GLICHTMINES con /cc gm.
     default: true
+  citycore.level:
+    description: Ver el nivel de una ciudad y subir la tuya con /cc level.
+    default: true
   citycore.siege:
     description: Ver el estado del asedio de una ciudad con /cc siege.
     default: true
@@ -57,6 +60,7 @@ permissions:
       citycore.admin.residence: true
       citycore.admin.treasury: true
       citycore.admin.gm: true
+      citycore.admin.level: true
   citycore.admin.reload:
     description: Recargar config.yml con /cc reload.
     default: op
@@ -95,6 +99,9 @@ permissions:
     default: op
   citycore.admin.gm:
     description: Ver el saldo de GLICHTMINES de cualquier jugador con /cc gm <jugador> (entregar y retirar es solo desde la consola).
+    default: op
+  citycore.admin.level:
+    description: Fijar el nivel de una ciudad con /cc level set, sin requisitos ni cobro.
     default: op
   # Nadie lo tiene por defecto (tampoco los OP): si no, al probar en supervivencia nunca se cobraría.
   # El modo creativo ya ignora requisitos y costes.

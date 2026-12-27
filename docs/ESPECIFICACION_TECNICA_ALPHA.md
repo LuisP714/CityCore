@@ -61,7 +61,7 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 | citizenship (SYS-02) | Ciudadanía, GUI de selección, fase inicial | core, cities, jp, region (miembros de la región, paso 4.5) |
 | security (SYS-04) | Gólems, asedios, vulnerabilidad, recuperación | core, cities, region, residence |
 | economy (SYS-05) | Costes (`economy.yml`), saldos de los jugadores, tesoro y fondo colectivo de las ciudades | core |
-| progression (SYS-06) | Nivel de ciudad | stub en Alpha |
+| progression (SYS-06) | Nivel de ciudad y subida de nivel (paso 7.1) | core, economy, jp |
 | integration/region | CityRegionAdapter: región de cada ciudad (WorldGuard) | core |
 | integration/residence | CityResidences: regiones de Residence de los jugadores dentro de las ciudades | core, cities |
 
@@ -201,7 +201,7 @@ Reglas de los cambios de estado:
 ### JP ganados en total (paso 6.0)
 - Además del saldo, cada jugador tiene sus **JP ganados en total** (historial), en la columna `total_earned` de `jp_balances` (migración 2 del módulo; los jugadores ya guardados empiezan en 0). Se cargan, se guardan y se quedan en memoria junto con el saldo.
 - Suben con `add` (la obtención y `/cc jp give`, que sirve para premios); nunca bajan. `spend` no los toca, ni las correcciones de un admin (`take` y `set`). Cambiar solo el total (saldo ya en el máximo) no lanza `JpChanged`.
-- Son lo que mide el requisito de JP para subir de nivel la ciudad (SYS-06, paso 7.1): medir el saldo haría que los jugadores dejaran de gastar JP para no frenar a su ciudad. Como el saldo, solo están en memoria para jugadores cargados; los de ciudadanos que no han entrado desde el arranque se leerán de la base de datos en el paso 7.1.
+- Son lo que mide el requisito de JP para subir de nivel la ciudad (SYS-06, paso 7.1): medir el saldo haría que los jugadores dejaran de gastar JP para no frenar a su ciudad. Como el saldo, solo están en memoria para jugadores cargados; los de ciudadanos activos que no han entrado desde el arranque se leerán de la base de datos en el paso 7.1 (solo cuentan los activos: ver "SYS-06 Progresión").
 - `/cc jp` y `/cc jp <jugador>` muestran el saldo y el total ganado.
 
 ### Requisitos, costes y obtención (pasos 3.2–3.4; decisiones confirmadas)
@@ -346,6 +346,18 @@ Reglas de los cambios de estado:
 - `/cc golems <ciudad> respawn`: hace aparecer los Gólems que faltan y cura a todos. Auditoría `golems.respawn`.
 - `move` y `respawn` se rechazan con la ciudad en eliminación (`city.being-deleted`) o durante un asedio o la vulnerabilidad (`golems.busy`): no deben cambiar el resultado de un asedio.
 
+### Habilidades del Gólem (Fase 2, pasos 9.2 y 9.3): decidido, detalles a acordar con Mardaks
+Cambio respecto a la propuesta de la Fase 2: las habilidades ya no vienen fijas con cada nivel, sino que **cada ciudad las compra** de un catálogo. Explicación para los jugadores en el análisis funcional (SYS-04 §4).
+- **Nivel 1 del Gólem:** sin habilidades especiales (solo el comportamiento de vanilla). La Lentitud deja de venir de serie.
+- **Desde el nivel 2**, cada nivel del Gólem desbloquea habilidades nuevas en el catálogo (se suman a las anteriores) y da más **espacios** (máximo de habilidades a la vez). Espacios provisionales: nivel 1 → 0, nivel 2 → 2, nivel 3 → 4. Para niveles por encima del 3 se decidirá en pruebas si suben de 2 en 2 o se duplican. Propuesta de claves (de Mardaks): `security.golems.levels.<nivel>.ability-slots` y `security.golems.levels.<nivel>.unlocks: [habilidades]`.
+- **Compra:** con el fondo colectivo de la ciudad (`EconomyService.charge`), cualquier ciudadano (como al subir de nivel), nunca durante un asedio, la vulnerabilidad ni la recuperación. Comprueba que la habilidad esté desbloqueada por el nivel del Gólem, que no esté ya comprada y que quede un espacio libre.
+- **Permanente:** cada habilidad comprada ocupa un espacio para siempre; por ahora no se pueden cambiar. `security/` guarda las habilidades compradas de cada ciudad y las borra al eliminarla (su `CityDataParticipant`).
+- **Precio propio de cada habilidad** en `economy.yml`: `costs.golem-abilities.<habilidad>`. Lucho lo añade a `EconomyCosts` (por ejemplo, `golemAbilityCost(habilidad)` → `OptionalLong`; vacío = no se puede comprar) al empezar el 9.3.
+- **Sistema de habilidades reutilizable (9.2):** cada habilidad recibe quién la lanza (`LivingEntity`) y no sabe si es un Gólem o un jugador; lo que la dispara va aparte (el Gólem, por eventos del asedio: al recibir un golpe, con poca vida o cada cierto tiempo; un jugador, en el futuro, con un ítem). Así las habilidades probadas en el Gólem sirven después para un modo de juego con habilidades (SkyWars competitivo) y para la infección.
+- **Reglas de todas:** solo durante un asedio; enfriamiento propio; aviso con sonido o partículas un instante antes; efectos breves, sin muertes instantáneas ni aturdimientos largos; activadas por eventos, nunca revisando entidades en cada tick (las zonas buscan entidades una vez al activarse). Las que ponen bloques (muro, fuego) los apuntan y los devuelven a su estado al terminar, también si el servidor se apaga a mitad; no rompen bloques ni regiones protegidas.
+- **Catálogo** (amplio a propósito; no todas se usarán): Lentitud, Empuje en área, Invocación, Señuelos (matarlos no cuenta para el asedio), Desviar proyectiles, Muro (muro temporal de bloques que corta el paso), Humo (nube con ceguera dentro), Destello (ceguera breve a quien mira al Gólem), Onda sísmica (línea en el suelo que lanza o ralentiza), Revelar (los atacantes cercanos brillan a través de las paredes), Zona de fuego (línea de fuego temporal), Curación (de los Gólems secundarios), Torreta (temporal, dispara a los atacantes) y Atracción (tira de un atacante lejano hacia el Gólem).
+- **Pendiente:** qué habilidades entran en la primera tanda, en qué nivel se desbloquea cada una (propuesta: que el nivel 2 ya desbloquee 4 o 5 para elegir 2) y su precio; duración, enfriamiento y fuerza (decisión 4 del flujo).
+
 ## SYS-05 Economía
 
 Plan de la Fase 2 en `docs/FLUJO_TRABAJO_FASE2.md` (paso 6). Todo lo que es dinero va en `economy.yml`, que administra el módulo `economy` (los demás piden los precios a `EconomyCosts`).
@@ -384,14 +396,48 @@ Plan de la Fase 2 en `docs/FLUJO_TRABAJO_FASE2.md` (paso 6). Todo lo que es dine
 - `PremiumLedger`: saldos (`long`, nunca negativos) en `economy_premium` (migración 4 del módulo), todos en memoria desde el arranque. **Cada cambio se escribe al momento** en el hilo de la base de datos (no por lotes con el `AsyncSaver`): es dinero real y un apagón no debe hacer perder una compra. Si un guardado falla, la consola dice el saldo correcto.
 - `/cc gm` (`citycore.gm`, todos) muestra tu saldo; `/cc gm <jugador>` (`citycore.admin.gm`) el de otro. `/cc gm give <jugador|uuid> <cantidad> [referencia]` (entrega de la tienda web) y `take` (devoluciones y contracargos, sin bajar de 0) **solo desde la consola o RCON**: ni un admin dentro del juego ni un bloque de comandos puede crear GLICHTMINES. Con el UUID se entregan también a quien aún no ha entrado al servidor; con el nombre, solo a jugadores que el servidor ya conoce. Quedan en la auditoría (`gm.give` / `gm.take`, con la referencia, por ejemplo el número de pedido). Si el jugador está conectado recibe el aviso `gm.received`.
 
+## SYS-06 Progresión
+
+Plan en `docs/FLUJO_TRABAJO_FASE2.md` (paso 7). Explicación para los jugadores en el análisis funcional ("SYS-06 — Progresión de ciudad").
+
+### Requisito de JP para subir de nivel: solo cuentan los ciudadanos activos (decidido antes del paso 7.1)
+- Para subir de nivel, además del coste, un porcentaje de los ciudadanos debe tener al menos cierta cantidad de **JP ganados en total** (paso 6.0). Por ejemplo, para el nivel 4, el 35 % de los ciudadanos con 4000 JP o más.
+- **Ese porcentaje se calcula solo sobre los ciudadanos activos:** los que se conectaron en los últimos `cities.inactive-after-days` días (14, `# PROVISIONAL`). La última conexión la guarda Paper (`OfflinePlayer.getLastSeen`); un ciudadano conectado ahora siempre es activo. No hace falta otra tabla.
+- **Por qué:** si contaran todos, los jugadores que dejaron de jugar frenarían a la ciudad para siempre: cuentan en el total pero nunca ganarán JP, y un jugador no puede echar a otro (solo un admin, con `/cc citizen remove`). Ejemplo: 20 ciudadanos, 8 se fueron hace semanas.
+  - Contando a todos: el 35 % de 20 = 7 ciudadanos con 4000 JP.
+  - Contando solo a los activos: el 35 % de 12 = 4,2, redondeado hacia arriba = 5.
+- **Mínimo de 1:** si el nivel pide algún requisito de JP (porcentaje mayor que 0), hace falta siempre **al menos 1 ciudadano activo** que lo cumpla. Así, una ciudad con casi nadie activo no sube sin cumplir nada porque el porcentaje redondeado dé 0.
+- **Rendimiento:** el JP de cada jugador solo está en memoria si se ha conectado desde el arranque. Los activos casi siempre lo están; los JP totales de los que no lo estén se leen de la base de datos en su hilo, solo al comprobar el requisito (al intentar subir o al abrir el menú), no en cada tick.
+
+### Subir de nivel (paso 7.1)
+- Módulo `progression`, que depende de `economy` y `jp`. El módulo `cities` depende de él (nivel para el territorio y la expansión), así que `CityService` y `CitizenshipService` se piden al `ServiceRegistry` en cada uso, como en la economía.
+- `CityLevelServiceImpl` sustituye al stub: niveles en memoria (todos cargados al arrancar), tabla `progression_levels` (una fila por ciudad que cambió de nivel; sin fila = nivel 1), guardado con el `AsyncSaver`. `ProgressionDataParticipant` borra el nivel al eliminar la ciudad.
+- `cities.levels` (`config.yml`): `<nivel>: { jp-requirement: { min-jp, percent }, max-golem-level }` (el Gólem, desde el paso 7.2). El nivel 1 es obligatorio, los niveles van seguidos y el más alto es el máximo. Se lee en cada uso (cambia con `/cc reload`) y se comprueba al arrancar. El coste de cada nivel está en `costs.city-level` de `economy.yml`; un nivel sin coste avisa en la consola al arrancar y no se puede alcanzar.
+- `LevelUpService.levelUp`, en este orden:
+  1. La ciudad existe, no está en eliminación y está Activa.
+  2. Hay nivel siguiente y tiene coste.
+  3. Requisito de JP (sin requisito, no se lee nada). Los ciudadanos activos se calculan en el hilo principal; sus JP ganados en total se piden con `JpService.loadTotalsEarned`, que lee de la base de datos, de una vez y en su hilo, solo los que no están en memoria.
+  4. De vuelta en el hilo principal se repite el paso 1 y se comprueba que el nivel no cambió (`CHANGED`); si se cumple el requisito, se cobra del fondo con `EconomyService.charge` (todo o nada), sube el nivel y se lanza `CityLevelChanged`.
+  - Mientras una ciudad está subiendo se rechaza otro intento, y también `/cc level set` (`IN_PROGRESS`): no se cobra dos veces. Si la lectura de JP falla, es un error y se puede reintentar.
+- Comando temporal hasta el menú (paso 10), `/cc level` (`citycore.level`, todos):
+  - `/cc level [ciudad]`: nivel actual y requisitos del siguiente con su estado (estado de la ciudad, coste y fondo, "N de M ciudadanos activos con X JP"). Sin ciudad, la tuya.
+  - `/cc level up`: sube tu ciudad (solo ciudadanos, solo la suya). Avisa a los ciudadanos conectados (`level.leveled-up`).
+  - `/cc level set <ciudad> <nivel>` (`citycore.admin.level`): fija el nivel sin requisitos ni cobro, entre 1 y el máximo; lanza `CityLevelChanged` y queda en la auditoría (`level.set`). Rechazado si la ciudad está en eliminación.
+  - `up` y `set` no sirven como clave de ciudad en este comando.
+
+### Desbloqueos por nivel (paso 7.2)
+- Tamaño máximo del territorio: `territory.max-size-per-level` con el nivel real (SYS-01, sin cambios).
+- Precio por bloque de la expansión: `costs.expansion-price-per-block` de `economy.yml` (paso 6.1).
+- Nivel máximo del Gólem: `cities.levels.<nivel>.max-golem-level`, entre 1 y el nivel de la ciudad, y no puede bajar al subir de nivel (se comprueba al arrancar). SYS-04 lo lee con `CityLevelService.getMaxGolemLevel(cityId)` (paso 9.1). `/cc level` lo muestra, y también qué nivel del Gólem desbloquea el nivel siguiente.
+
 ## Contratos entre módulos
 
 - `CityService`: `getCity(id)`, `getCityByKey(key)`, `getCityByPlayer(uuid)`, `getCities()`, `getState(id)`, `setState(id, state, cause)`, `getCapacity()`, `countCitizens(id)`, `canAcceptCitizens(id)`. La expansión no está en la API: solo la usa `/cc expand`, dentro del propio módulo (`ExpansionService`).
 - `TerritoryService` (parte de SYS-01): `getTerritory(cityId)` y `getCityAt(world, x, z)`.
 - `EconomyService` (fondo colectivo de las ciudades; real desde el paso 6.3, `CityFundService`): `getBalance(cityId)`, `charge(cityId, amount, reason)` → `OK | INSUFFICIENT_FUNDS | ERROR` (del fondo al tesoro, todo o nada), `refund(cityId, amount)` (del tesoro al fondo). Los montos son enteros (`long`) de GLICHTCOINS.
 - `EconomyCosts` (paso 6.1): `expansionPricePerBlock(cityLevel)` (si el nivel no está en la tabla, el más alto definido por debajo; el nivel 1 es obligatorio), `cityLevelCost(targetLevel)` y `golemLevelCost(targetLevel)` → `OptionalLong` (vacío = ese nivel no existe, no se puede subir). Lee la sección `costs` de `economy.yml` una vez al arrancar y en cada `/cc reload`, comprobada y en memoria: cada consulta es buscar en un mapa. Un error al recargar deja los costes anteriores.
-- `CityLevelService` (stub): `getLevel(cityId)`; evento `CityLevelChanged`. En Alpha todas las ciudades están en nivel 1 y el evento no se lanza.
-- `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `getTotalEarned(uuid)` (desde el paso 6.0), `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
+- `CityLevelService` (real desde el paso 7.1, `CityLevelServiceImpl`): `getLevel(cityId)` (1 si nunca subió); `getMaxGolemLevel(cityId)` (desde el paso 7.2, método `default`: hasta qué nivel se puede mejorar el Gólem según el nivel de la ciudad); evento `CityLevelChanged` (ciudad, nivel anterior y nuevo), lanzado al subir de nivel y cuando un admin lo fija. Subir de nivel no está en la API: solo lo usa `/cc level`, dentro del propio módulo.
+- `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `getTotalEarned(uuid)` (desde el paso 6.0), `loadTotalsEarned(uuids)` → `CompletableFuture<Map<UUID, Long>>` (desde el paso 7.1: también de jugadores no cargados, leídos de la base de datos en su hilo), `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
 - `CitizenshipService` (amplía `CitizenLookup`): `getCityOf(uuid)`, `countCitizens(cityId)`, `getCitizens(cityId)`, `hasHadCity(uuid)`; eventos `CitizenJoined` y `CitizenRemoved` (jugador, ciudad y motivo). Asignar y quitar ciudad no está en la API.
 - `SiegeService`: `isUnderSiege(cityId)`; eventos `SiegeStarted` (ciudad, primer atacante), `SiegeEnded` (ciudad, `Result`: `ATTACKERS_WIN | DEFENDERS_WIN`) y `SiegeCancelled` (ciudad, motivo).
 - `CityRegionAdapter` (módulo `region`; antes `ResidenceAdapter`): `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)`, `hasRegion(cityId)` (para verificar la eliminación), `addMember(cityId, playerId)` y `removeMember(cityId, playerId)` (paso 4.5, métodos `default`). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`, con `contains` e `intersects`) es propio de las integraciones, que no dependen de cities.
@@ -421,6 +467,8 @@ Plan de la Fase 2 en `docs/FLUJO_TRABAJO_FASE2.md` (paso 6). Todo lo que es dine
 | `cities.max-cities` | Número máximo de ciudades | 4 (provisional) |
 | `cities.capacity` | Capacidad máxima de ciudadanos de cada ciudad (la misma para todas) | 20 (provisional) |
 | `cities.deletion-timeout` | Segundos que se espera a cada módulo al eliminar una ciudad | 30 (provisional) |
+| `cities.inactive-after-days` | Días sin conectarse a partir de los cuales un ciudadano no cuenta para el requisito de JP de nivel | 14 (provisional) |
+| `cities.levels` | Niveles de ciudad: `<nivel>: { jp-requirement: { min-jp, percent }, max-golem-level }`; nivel 1 obligatorio, seguidos; Gólem entre 1 y el nivel, sin bajar | 1: sin requisito, Gólem 1; 2: 25 % con 500, Gólem 2; 3: 30 % con 1500, Gólem 3 (provisional) |
 | `territory.initial-width` / `initial-length` | Tamaño inicial del territorio | [definir] |
 | `territory.max-size-per-level` | Ancho y largo máximos por nivel | [definir] |
 | `territory.min-distance` | Distancia mínima entre territorios | 0 |

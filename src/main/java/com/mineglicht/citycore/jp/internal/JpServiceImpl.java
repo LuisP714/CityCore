@@ -1,12 +1,17 @@
 package com.mineglicht.citycore.jp.internal;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import org.bukkit.event.Event;
 
@@ -44,10 +49,24 @@ public class JpServiceImpl implements JpService, AsyncSaver.SaveParticipant {
     private final Set<UUID> dirty = new LinkedHashSet<>();
     private List<UUID> lastSnapshot = List.of();
 
-    /** @param events lanza un evento de Bukkit (PluginManager::callEvent) */
+    /** Lee de la base de datos (en su hilo) los JP de los jugadores dados. */
+    private final Function<List<UUID>, CompletableFuture<Map<UUID, JpRepository.Row>>> loader;
+
+    /** Sin acceso a la base de datos (pruebas): loadTotalsEarned solo sirve con jugadores cargados. */
     public JpServiceImpl(JpRepository repository, Consumer<Event> events) {
+        this(repository, events, ids -> CompletableFuture.failedFuture(
+                new IllegalStateException("Este JpService no tiene acceso a la base de datos.")));
+    }
+
+    /**
+     * @param events lanza un evento de Bukkit (PluginManager::callEvent)
+     * @param loader lee de la base de datos los JP de varios jugadores (para loadTotalsEarned)
+     */
+    public JpServiceImpl(JpRepository repository, Consumer<Event> events,
+                         Function<List<UUID>, CompletableFuture<Map<UUID, JpRepository.Row>>> loader) {
         this.repository = repository;
         this.events = events;
+        this.loader = loader;
     }
 
     /**
@@ -74,6 +93,24 @@ public class JpServiceImpl implements JpService, AsyncSaver.SaveParticipant {
     @Override
     public long getTotalEarned(UUID playerId) {
         return account(playerId).totalEarned();
+    }
+
+    @Override
+    public CompletableFuture<Map<UUID, Long>> loadTotalsEarned(Collection<UUID> playerIds) {
+        List<UUID> missing = playerIds.stream().distinct().filter(id -> !accounts.containsKey(id)).toList();
+        CompletableFuture<Void> loaded = missing.isEmpty()
+                ? CompletableFuture.completedFuture(null)
+                // Los leídos quedan cargados (como al consultar un admin): si mientras tanto
+                // el jugador se conectó, putLoaded deja lo que ya hay en memoria.
+                : loader.apply(missing).thenAccept(rows -> rows.values().forEach(this::putLoaded));
+        return loaded.thenApply(ignored -> {
+            Map<UUID, Long> totals = new HashMap<>();
+            for (UUID id : playerIds) {
+                JpRepository.Row row = accounts.get(id);
+                totals.put(id, row == null ? 0L : row.totalEarned());
+            }
+            return totals;
+        });
     }
 
     @Override

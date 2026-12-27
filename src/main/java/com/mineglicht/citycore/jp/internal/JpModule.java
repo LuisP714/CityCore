@@ -76,7 +76,8 @@ public class JpModule implements CityModule {
         JpRepository repository = new JpRepository();
         migrations.migrate(JpRepository.MODULE_ID, JpRepository.MIGRATIONS).join();
 
-        JpServiceImpl jp = new JpServiceImpl(repository, events);
+        JpServiceImpl jp = new JpServiceImpl(repository, events,
+                ids -> database.submit(c -> repository.loadMany(c, ids)));
         JpEarningEngine earning = new JpEarningEngine(jp, () -> config.getSection("jp.earning"),
                 JpModule::blockName, () -> ThreadLocalRandom.current().nextDouble(), System::nanoTime, logger);
         earning.validate(); // antes de registrar nada: un error en config.yml no deja el módulo a medias

@@ -18,6 +18,19 @@ cities:
   capacity: 20                 # PROVISIONAL
   # Segundos que se espera a cada módulo al eliminar una ciudad.
   deletion-timeout: 30         # PROVISIONAL
+  # Días sin conectarse a partir de los cuales un ciudadano deja de contar para el
+  # requisito de JP al subir de nivel (quien está conectado siempre cuenta).
+  inactive-after-days: 14      # PROVISIONAL
+  # Niveles de ciudad (SYS-06). El nivel 1 es el inicial y es obligatorio; los niveles
+  # van seguidos y el más alto es el máximo. El coste de cada nivel está en economy.yml
+  # (costs.city-level). jp-requirement: el "percent" % de los ciudadanos activos (redondeado
+  # hacia arriba, y al menos 1 si percent es mayor que 0) debe tener "min-jp" JP ganados en total.
+  # max-golem-level: hasta qué nivel se puede mejorar el Gólem (entre 1 y el nivel de la ciudad;
+  # no puede bajar al subir de nivel). El coste de cada mejora está en economy.yml (costs.golem-level).
+  levels:                      # PROVISIONAL
+    1: { jp-requirement: { min-jp: 0,    percent: 0 },  max-golem-level: 1 }
+    2: { jp-requirement: { min-jp: 500,  percent: 25 }, max-golem-level: 2 }
+    3: { jp-requirement: { min-jp: 1500, percent: 30 }, max-golem-level: 3 }
 
 territory:
   # Tamaño inicial del territorio de una ciudad, en bloques.

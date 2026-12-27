@@ -1,6 +1,9 @@
 package com.mineglicht.citycore.jp.api;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * API de SYS-03 (JP, Job Points) para los demás módulos. Se obtiene del ServiceRegistry.
@@ -28,6 +31,20 @@ public interface JpService {
      */
     default long getTotalEarned(UUID playerId) {
         throw new UnsupportedOperationException("getTotalEarned no está implementado.");
+    }
+
+    /**
+     * JP ganados en total de varios jugadores a la vez, estén cargados o no (paso 7.1:
+     * requisito de JP de los ciudadanos activos). Los que no están en memoria se leen
+     * de la base de datos en su hilo, todos juntos, y quedan cargados. Se llama desde
+     * el hilo principal; el resultado puede llegar en otro hilo.
+     * Implementado por SYS-03; es default solo para no romper otras implementaciones.
+     *
+     * @return por jugador, sus JP ganados en total (0 si nunca ganó)
+     */
+    default CompletableFuture<Map<UUID, Long>> loadTotalsEarned(Collection<UUID> playerIds) {
+        return CompletableFuture.failedFuture(
+                new UnsupportedOperationException("loadTotalsEarned no está implementado."));
     }
 
     /** true si el saldo llega al requisito (un requisito de 0 o menos siempre se cumple). No descuenta nada. */

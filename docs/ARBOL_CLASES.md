@@ -93,9 +93,16 @@ com.mineglicht.citycore
 │           ├── ModernVaultEconomy        API moderna (vault2)
 │           └── VaultText                 nombre de la moneda y errores (messages.yml, texto plano)
 │
-├── progression/                          SYS-06 (stub)
+├── progression/                          SYS-06
 │   ├── api/ CityLevelService, events/ CityLevelChanged
-│   └── internal/ProgressionModule, StubCityLevelService   todas en nivel 1
+│   └── internal/
+│       ├── ProgressionModule             depende de economy y jp; pide CityService y CitizenshipService en cada uso
+│       ├── CityLevelServiceImpl          nivel de cada ciudad en memoria (sin dato = 1), guardado con el AsyncSaver
+│       ├── LevelRepository               tabla progression_levels
+│       ├── LevelRequirements             cities.levels (requisito de JP y Gólem máximo por nivel) y cities.inactive-after-days
+│       ├── LevelUpService                comprobaciones, requisito de JP de los activos, cobro al fondo y subida
+│       ├── ProgressionDataParticipant    al eliminar una ciudad, olvida su nivel
+│       └── commands/ LevelCommand       /cc level [ciudad] | up | set
 │
 ├── citizenship/                          SYS-02
 │   ├── api/ CitizenshipService (amplía CitizenLookup), events/ CitizenJoined, CitizenRemoved

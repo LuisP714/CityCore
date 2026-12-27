@@ -15,17 +15,17 @@ import com.mineglicht.citycore.progression.api.events.CityLevelChanged;
 class ProgressionModuleTest {
 
     @Test
-    void registraElStubEnOnLoad() {
+    void registraElServicioRealEnOnLoad() {
         ServiceRegistry services = new ServiceRegistry();
 
-        new ProgressionModule(services, Logger.getLogger("ProgressionModuleTest")).onLoad();
+        new ProgressionModule(services, Logger.getLogger("ProgressionModuleTest"), null).onLoad();
 
-        assertInstanceOf(StubCityLevelService.class, services.get(CityLevelService.class));
+        assertInstanceOf(CityLevelServiceImpl.class, services.get(CityLevelService.class));
     }
 
     @Test
-    void todasLasCiudadesEnNivelUno() {
-        CityLevelService levels = new StubCityLevelService();
+    void lasCiudadesEmpiezanEnNivelUno() {
+        CityLevelService levels = new CityLevelServiceImpl(new LevelRepository(), LevelRequirementsTest.requirements(LevelRequirementsTest.LEVELS, 14));
 
         assertEquals(1, levels.getLevel(UUID.randomUUID()));
     }

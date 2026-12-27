@@ -216,4 +216,24 @@ class JpServiceImplTest {
         jp.onSaveFailed();
         assertTrue(jp.snapshot() != null, "Vuelve a estar pendiente");
     }
+
+    @Test
+    void losTotalesDeVariosJugadoresMezclanMemoriaYBaseDeDatos() {
+        UUID nuevo = UUID.randomUUID();
+        database.execute(c -> repository.saveAll(c, List.of(new JpRepository.Row(LUIS, 5, 900)))).join();
+        JpServiceImpl withDatabase = new JpServiceImpl(repository, events::add,
+                ids -> database.submit(c -> repository.loadMany(c, ids)));
+        withDatabase.putLoaded(new JpRepository.Row(ANA, 10, 40));
+
+        Map<UUID, Long> totals = withDatabase.loadTotalsEarned(List.of(ANA, LUIS, nuevo)).join();
+
+        assertEquals(Map.of(ANA, 40L, LUIS, 900L, nuevo, 0L), totals);
+        assertTrue(withDatabase.isLoaded(LUIS), "Los leídos quedan cargados");
+    }
+
+    @Test
+    void siTodosEstanCargadosNoSeLeeLaBaseDeDatos() {
+        Map<UUID, Long> totals = jp.loadTotalsEarned(List.of(ANA)).join(); // jp no tiene acceso a la base de datos
+        assertEquals(Map.of(ANA, 10L), totals);
+    }
 }

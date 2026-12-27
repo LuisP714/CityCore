@@ -98,9 +98,9 @@ public final class CityCore extends JavaPlugin {
             services.register(CityDataRegistry.class, new CityDataRegistry());
 
             //>>>> REGISTRA LOS MODULOS <<<<
-            // Stubs de Alpha: economía (SYS-05) y progresión (SYS-06).
+            // Economía (SYS-05) y progresión (SYS-06, depende de economy y jp).
             moduleManager.registerModule(new EconomyModule(services, getLogger(), this));
-            moduleManager.registerModule(new ProgressionModule(services, getLogger()));
+            moduleManager.registerModule(new ProgressionModule(services, getLogger(), this));
             // Región de cada ciudad con WorldGuard (si no está instalado, un adaptador de respaldo).
             moduleManager.registerModule(new RegionModule(services, getLogger(), getServer()));
             // Ciudades (SYS-01). Recibe el plugin (tareas repetidas: bordes con partículas),
