@@ -61,6 +61,7 @@ permissions:
       citycore.admin.treasury: true
       citycore.admin.gm: true
       citycore.admin.level: true
+      citycore.admin.ability: true
   citycore.admin.reload:
     description: Recargar config.yml con /cc reload.
     default: op
@@ -102,6 +103,9 @@ permissions:
     default: op
   citycore.admin.level:
     description: Fijar el nivel de una ciudad con /cc level set, sin requisitos ni cobro.
+    default: op
+  citycore.admin.ability:
+    description: Probar las habilidades del catálogo con /cc ability.
     default: op
   # Nadie lo tiene por defecto (tampoco los OP): si no, al probar en supervivencia nunca se cobraría.
   # El modo creativo ya ignora requisitos y costes.

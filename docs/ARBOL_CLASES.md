@@ -104,6 +104,27 @@ com.mineglicht.citycore
 │       ├── ProgressionDataParticipant    al eliminar una ciudad, olvida su nivel
 │       └── commands/ LevelCommand       /cc level [ciudad] | up | set
 │
+├── ability/                              Sistema de habilidades (paso 9.2): las usan security/ (9.3) e infection/ (11.4)
+│   ├── api/ AbilityService (también isAbilityEntity), AbilityContext (quien lanza, objetivo, causa, reglas de enemigos y aliados), CastResult
+│   └── internal/
+│       ├── AbilityModule                 solo depende de core; carga abilities.yml y lo apunta en ReloadRegistry
+│       ├── AbilityServiceImpl            comprobar → enfriamiento → aviso previo → efecto (errores al log)
+│       ├── AbilityCatalog                abilities.yml leído y comprobado; se cambia entero de una vez
+│       ├── CatalogAbility                interfaz de cada habilidad: id, leer sus valores, efecto
+│       ├── SettingsReader                lee valores de abilities.yml con errores claros (segundos → ticks)
+│       ├── Cooldowns                     enfriamientos en memoria por lanzador y habilidad; prune cada minuto
+│       ├── AbilityTools                  lo que recibe cada habilidad: bloques y entidades temporales, tareas
+│       ├── TemporaryBlocks               bloques temporales: solo en aire/reemplazables, irrompibles, se devuelven solos
+│       ├── TemporaryBlockRepository      tabla ability_temp_blocks (para devolverlos tras una caída)
+│       ├── TemporaryEntities             entidades temporales: marca PDC, no se guardan, sin botín, solo persiguen enemigos
+│       ├── catalog/                     una clase por habilidad: SlownessAbility (lentitud), KnockbackAbility (empuje),
+│       │                                 SmokeAbility (humo), WallAbility (muro), SummonAbility (invocacion),
+│       │                                 DeflectAbility (desviar; Listener, lo registra AbilityModule), DecoyAbility (senuelos),
+│       │                                 FlashAbility (destello), SeismicWaveAbility (onda), RevealAbility (revelar),
+│       │                                 FireZoneAbility (fuego), HealAbility (curacion), TurretAbility (torreta),
+│       │                                 PullAbility (atraccion); Aim: dirección hacia el objetivo y enemigo a la vista
+│       └── commands/ AbilityCommand     /cc ability [habilidad] (prueba, admin)
+│
 ├── citizenship/                          SYS-02
 │   ├── api/ CitizenshipService (amplía CitizenLookup), events/ CitizenJoined, CitizenRemoved
 │   └── internal/

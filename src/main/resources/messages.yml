@@ -74,6 +74,7 @@ help:
     treasury: "Tesoro del Estado: estado, premios y sanciones"
     gm: "Muestra tu saldo de GLICHTMINES"
     level: "Nivel de la ciudad y requisitos para subir"
+    ability: "Prueba una habilidad del catálogo"
     citizen: "Consulta, asigna o quita la ciudad de un jugador"
     siege: "Estado del asedio de una ciudad"
     golems: "Lista, recoloca o repone los Gólems de una ciudad"
@@ -491,6 +492,16 @@ golems:
   # <city>, <count>
   moved: "<prefix><light_purple>Gólems de <aqua><city></aqua> recolocados alrededor de tu posición (<aqua><count></aqua>)."
   respawned: "<prefix><light_purple>Gólems de <aqua><city></aqua>: <aqua><count></aqua> repuestos y los vivos curados."
+
+# Habilidades (paso 9.2), /cc ability
+ability:
+  # <count>, <abilities>
+  list: "<prefix><light_purple>Habilidades disponibles (<aqua><count></aqua>): <aqua><abilities>"
+  # <ability>, <target> (la criatura a la que miras, o —)
+  cast: "<prefix><light_purple>Lanzada <aqua><ability></aqua> <dark_gray>(objetivo: <target>)"
+  # <ability>
+  unknown: "<prefix><dark_purple>No existe la habilidad '<light_purple><ability></light_purple>' o no está en abilities.yml. Usa <light_purple>/cc ability</light_purple> para verlas."
+  failed: "<prefix><dark_purple>No se pudo lanzar <light_purple><ability></light_purple>."
 
 # PvP (SYS-04)
 pvp:

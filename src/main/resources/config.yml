@@ -198,12 +198,13 @@ jp:
       amount: 1
       cooldown: 1
     # Matar mobs hostiles. No cuentan los que aparecieron por estos orígenes
-    # (nombres de CreatureSpawnEvent.SpawnReason): spawner, huevo y comandos.
+    # (nombres de CreatureSpawnEvent.SpawnReason): spawner, huevo, comandos y
+    # CUSTOM (creados por plugins: las invocaciones de las habilidades).
     mob-kill:
       chance: 0.20
       amount: 1
       cooldown: 3
-      excluded-spawn-reasons: [SPAWNER, SPAWNER_EGG, COMMAND]
+      excluded-spawn-reasons: [SPAWNER, SPAWNER_EGG, COMMAND, CUSTOM]
     # Distancia caminando, corriendo o agachado (no cuentan botes, carritos,
     # caballos, élitros, nadar ni teletransportes). Cada "every" bloques se tira el dado.
     # max-per-second: tope de bloques que cuentan por segundo (contra velocidades imposibles).
