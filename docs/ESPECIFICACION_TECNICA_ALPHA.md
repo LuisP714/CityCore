@@ -458,6 +458,46 @@ Plan en `docs/FLUJO_TRABAJO_FASE2.md` (paso 7). Explicación para los jugadores 
 - Sin restricciones: el permiso `citycore.admin.residence` (OP por defecto), el modo admin de Residence y la consola.
 - Al eliminar una ciudad, las regiones de Residence de sus jugadores no se borran: son suyas.
 
+## Infección (paso 11)
+
+Decidido (decisión 6 del flujo). Dentro de CityCore, módulo `infection/` (de Lucho). Explicación para los jugadores en el análisis funcional ("Infección del mundo"). Todos los números son provisionales y van en `infection.*` de `config.yml`.
+
+### Aparición (11.1)
+- No se crean mobs: se **transforman** apariciones naturales de vanilla (`CreatureSpawnEvent` con origen `NATURAL`), solo de los mobs y mundos configurados y nunca dentro del territorio de una ciudad. Nunca hay más mobs que en un servidor normal.
+- **Puntuación de amenaza** al aparecer, suma de tres partes por tramos (cada tramo configurable):
+  - Distancia a la ciudad más cercana (rectángulos de `TerritoryService`; pocas ciudades): menos de 300 bloques → 0; 300–1500 → 1; 1500–4000 → 2; más → 3.
+  - Fuerza del jugador más cercano = sus JP ganados en total (ya en memoria para los conectados): menos de 500 → 0; 500–2000 → 1; 2000–5000 → 2; más → 3. La armadura no cuenta por ahora (habría que vigilar cada cambio de equipo).
+  - Jugadores juntos en 32 bloques alrededor del más cercano: 1 → 0; 2 → 1; 3 o más → 2.
+  - Se recorre la lista de jugadores del mundo; nunca se buscan entidades alrededor. Sin jugador en el radio configurado, el mob sale normal.
+- **Tier** según la puntuación, con una tabla de probabilidades:
+
+| Puntos | Normal | Tier 1 | Tier 2 | Tier 3 |
+| --- | --- | --- | --- | --- |
+| 0–1 | 95 % | 5 % | — | — |
+| 2–3 | 70 % | 25 % | 5 % | — |
+| 4–5 | 50 % | 30 % | 15 % | 5 % |
+| 6–8 | 35 % | 30 % | 25 % | 10 % |
+
+- **Tiers** (se ven como los mobs normales; el tier se guarda en el PDC del mob):
+
+| Tier | Nombre | Vida | Efectos | Refuerzos |
+| --- | --- | --- | --- | --- |
+| 1 | Infectado | +25 % | Velocidad I | 20 % de llamar 1 |
+| 2 | Corrompido | +50 % | Velocidad I, Fuerza I | 35 % de llamar 1 o 2 |
+| 3 | Plaga | +100 % | Velocidad I, Fuerza I, Resistencia I | 50 % de llamar 2 o 3 |
+
+### Dado y refuerzos (11.2)
+- Una sola tirada por mob, en su primer combate con un jugador (marcada en el PDC). Los refuerzos no tiran (sin reacciones en cadena).
+- Topes configurables: refuerzos por tirada, infectados en un radio y enfriamiento por zona o jugador.
+- Los refuerzos aparecen en un sitio válido, nunca dentro de una ciudad, y desaparecen si se quedan sin objetivo.
+
+### Recompensas (11.3)
+- JP al matar un infectado, como mucho 2 (tier 1 → 1, tier 2 → 1–2, tier 3 → 2); los refuerzos, como mucho 1. Configurable, con el enfriamiento de JP que ya existe. Los infectados y los refuerzos no dan además el JP normal de `jp.earning.mob-kill` (cambio en `jp/`).
+- Drops extra configurables por tier: cada línea con ítem, probabilidad y cantidad. El ítem puede ser de Minecraft o un ítem personalizado de `items.yml` (paso 8.1, de Mardaks; hasta entonces esas líneas se saltan con un aviso en la consola). Los refuerzos no sueltan drops extra.
+
+### Habilidades de los infectados (11.4)
+- Después del 9.2: los tiers 2 y 3 pueden usar habilidades del catálogo (por ejemplo, Destello o Atracción). Sirve también para probar las habilidades.
+
 ## Configuración
 
 | Clave | Significado | Valor |

@@ -1197,3 +1197,55 @@ Un porcentaje mínimo de los ciudadanos debe tener al menos cierta cantidad de J
 1. Valores definitivos de costes, requisitos de JP, días de inactividad y desbloqueos (se ajustan en pruebas).  
 2. Número de niveles más allá del 3.  
 3. Misiones o recompensas por nivel: fuera de esta fase.
+
+# 
+
+# **INFECCIÓN DEL MUNDO**
+
+**Proyecto:** CITYCORE  
+**Versión:** 0.1  
+**Estado:** Reglas decididas para la Fase 2 (los valores son provisionales y se ajustan en pruebas)
+
+## **1\. OBJETIVO**
+
+Que explorar lejos de las ciudades sea peligroso y emocionante, sin que el servidor vaya más lento.
+
+## **2\. CÓMO APARECEN LOS INFECTADOS**
+
+* No aparecen monstruos de más: algunos de los monstruos que aparecen de forma normal salen **infectados**. Nunca hay más monstruos que en un servidor normal.  
+* Se ven igual que los normales, pero son más fuertes.  
+* Dentro de las ciudades nunca aparecen infectados.  
+* La probabilidad de que un monstruo salga infectado, y de qué tan fuerte, depende de tres cosas:  
+  * **Qué tan lejos estás de una ciudad:** cuanto más lejos de la civilización, más peligro.  
+  * **Qué tan fuerte eres:** según los JP que has ganado en total.  
+  * **Cuántos vais juntos:** un grupo atrae infectados más fuertes.
+
+## **3\. TIERS DE INFECTADOS**
+
+| Tier | Nombre | Qué cambia |
+| ----- | ----- | ----- |
+| 1 | Infectado | Un poco más de vida y más rápido |
+| 2 | Corrompido | Más vida, más rápido y golpea más fuerte |
+| 3 | Plaga | El doble de vida, más rápido, golpea más fuerte y resiste más |
+
+## **4\. REFUERZOS**
+
+* La primera vez que un infectado entra en combate con un jugador, puede **llamar refuerzos**. Cuanto más alto su tier, más probable y más refuerzos.  
+* Solo lo intenta una vez, y los refuerzos no llaman a más refuerzos.  
+* Hay límites para que no se acumulen demasiados en una zona.  
+* Los refuerzos nunca aparecen dentro de una ciudad y desaparecen si se quedan sin nadie a quien atacar.
+
+## **5\. RECOMPENSAS**
+
+* Matar un infectado da algunos JP (como mucho 2); un refuerzo, como mucho 1.  
+* Los infectados pueden soltar **objetos especiales** además de lo normal, según su tier. Los refuerzos no sueltan objetos especiales, para que no se puedan aprovechar en granjas.
+
+## **6\. HABILIDADES**
+
+Más adelante, los infectados más fuertes podrán usar algunas de las habilidades del catálogo de los Gólems (SYS-04 §4.4).
+
+## **7\. DECISIONES PENDIENTES**
+
+1. Valores definitivos de tiers, probabilidades, refuerzos, JP y objetos especiales (se ajustan en pruebas).  
+2. Qué habilidades usa cada tier.  
+3. Si la armadura del jugador cuenta para su fuerza.
