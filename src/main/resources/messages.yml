@@ -75,6 +75,7 @@ help:
     gm: "Muestra tu saldo de GLICHTMINES"
     level: "Nivel de la ciudad y requisitos para subir"
     ability: "Prueba una habilidad del catálogo"
+    infection: "Prueba la infección: amenaza donde estás e infectados de prueba"
     citizen: "Consulta, asigna o quita la ciudad de un jugador"
     siege: "Estado del asedio de una ciudad"
     golems: "Lista, recoloca o repone los Gólems de una ciudad"
@@ -502,6 +503,27 @@ ability:
   # <ability>
   unknown: "<prefix><dark_purple>No existe la habilidad '<light_purple><ability></light_purple>' o no está en abilities.yml. Usa <light_purple>/cc ability</light_purple> para verlas."
   failed: "<prefix><dark_purple>No se pudo lanzar <light_purple><ability></light_purple>."
+
+# Infección (paso 11), /cc infection
+infection:
+  # <world>
+  world-off: "<prefix><dark_purple>No hay infección en el mundo <light_purple><world></light_purple> (worlds de infection.yml)."
+  in-city: "<prefix><light_purple>Estás dentro de una ciudad: aquí nunca aparecen infectados."
+  # <city>, <jp>, <group> (puntos de cada parte), <total>, <max>
+  threat: "<prefix><light_purple>Amenaza aquí: <aqua><total></aqua>/<aqua><max></aqua> <dark_gray>(ciudad <city> + JP <jp> + grupo <group>)"
+  # <normal>, <tier1>, <tier2>, <tier3> (%)
+  chances: "<dark_gray>  » <light_purple>Normal <aqua><normal>%</aqua>, Infectado <aqua><tier1>%</aqua>, Corrompido <aqua><tier2>%</aqua>, Plaga <aqua><tier3>%"
+  # <tier>, <mob>
+  spawned: "<prefix><light_purple>Infectado de tier <aqua><tier></aqua> creado: <aqua><mob>"
+  # <max>
+  invalid-tier: "<prefix><dark_purple>El tier debe ser un número de 1 a <light_purple><max></light_purple>."
+  # <mob>
+  invalid-mob: "<prefix><dark_purple>'<light_purple><mob></light_purple>' no está en la lista mobs de infection.yml."
+
+# Recompensas (SYS-07). En la barra de acción.
+reward:
+  # Al ganar JP por matar un infectado (rewards.yml): <amount>, <balance>
+  infection-jp: "<aqua>+<amount> JP</aqua> <dark_gray>· infectado · saldo</dark_gray> <aqua><balance> JP"
 
 # PvP (SYS-04)
 pvp:

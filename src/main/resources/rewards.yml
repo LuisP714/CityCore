@@ -1,0 +1,27 @@
+# Recompensas (SYS-07): qué se gana por cada logro del juego. Los demás sistemas solo dicen
+# qué pasó; aquí se decide la recompensa y se pide al sistema que la administra (los JP, a SYS-03).
+# Por ahora: matar infectados. Más adelante: asedios y misiones.
+# Se recarga con /cc reload: si algo está mal, se avisa y se mantienen los valores anteriores.
+
+# Matar un infectado (paso 11). Solo si lo mata un jugador (no en creativo).
+infection:
+  # JP entre min y max. Sustituyen al JP normal por matar mobs (nunca los dos) y usan su mismo
+  # enfriamiento (jp.earning.mob-kill.cooldown de config.yml).
+  jp:
+    1: {min: 1, max: 1}               # PROVISIONAL
+    2: {min: 1, max: 2}               # PROVISIONAL
+    3: {min: 2, max: 2}               # PROVISIONAL
+    reinforcement: {min: 0, max: 1}   # PROVISIONAL los refuerzos, como mucho 1
+  # Drops extra por tier, además de los normales. Cada línea: item, chance (%), min y max.
+  # item: un ítem de Minecraft (DIAMOND) o uno personalizado de items.yml (custom:<id>); los
+  # personalizados se saltan con un aviso en la consola hasta que existan (paso 8.1).
+  # Los refuerzos no sueltan drops extra.
+  drops:
+    1:
+      - {item: IRON_NUGGET, chance: 25, min: 1, max: 3}   # PROVISIONAL
+    2:
+      - {item: IRON_INGOT, chance: 20, min: 1, max: 2}    # PROVISIONAL
+      - {item: GOLD_INGOT, chance: 10, min: 1, max: 1}    # PROVISIONAL
+    3:
+      - {item: GOLD_INGOT, chance: 30, min: 1, max: 2}    # PROVISIONAL
+      - {item: DIAMOND, chance: 5, min: 1, max: 1}        # PROVISIONAL

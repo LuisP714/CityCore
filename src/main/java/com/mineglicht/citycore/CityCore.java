@@ -22,10 +22,12 @@ import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
 import com.mineglicht.citycore.core.timer.PersistentTimerService;
 import com.mineglicht.citycore.economy.internal.EconomyModule;
+import com.mineglicht.citycore.infection.internal.InfectionModule;
 import com.mineglicht.citycore.integration.region.RegionModule;
 import com.mineglicht.citycore.integration.residence.ResidenceModule;
 import com.mineglicht.citycore.jp.internal.JpModule;
 import com.mineglicht.citycore.progression.internal.ProgressionModule;
+import com.mineglicht.citycore.reward.internal.RewardModule;
 import com.mineglicht.citycore.security.internal.SecurityModule;
 
 public final class CityCore extends JavaPlugin {
@@ -123,6 +125,9 @@ public final class CityCore extends JavaPlugin {
             // Seguridad (SYS-04). Depende de cities, region y residence; registra SiegeService.
             moduleManager.registerModule(new SecurityModule(services, getLogger(), this,
                     getServer().getPluginManager()::callEvent));
+            // Infección del mundo (paso 11). Depende de cities y jp.
+            moduleManager.registerModule(new InfectionModule(services, getLogger(), this));
+            moduleManager.registerModule(new RewardModule(services, getLogger(), this));
             //         >>>>><<<<
 
             moduleManager.enableModules(); //INICIALIZAR LOS MODULOS REGISTRADOS

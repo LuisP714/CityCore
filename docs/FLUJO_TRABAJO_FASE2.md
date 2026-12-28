@@ -9,14 +9,15 @@ Cambios respecto a la propuesta:
 - `ConfigManager` solo lee `config.yml`; `messages.yml` lo lee `MessageService` y `/cc reload` recarga los dos a mano. `economy.yml` se carga con una segunda instancia de `ConfigManager` y `/cc reload` pasa a recargar también los archivos que registren los módulos (paso 6.1).
 - **Gólems por nivel van antes que el menú de ciudad:** el botón de mejorar el Gólem necesita que el nivel exista.
 - El **sistema de habilidades** lo usan los Gólems y la infección, así que no puede ir en `security/internal/` (ningún módulo importa el `internal/` de otro). Va en un módulo propio, `ability/`, que solo depende de core.
+- **SYS-07 Recompensas** (añadido el 27-12-2026): se nos pasó incluirlo en la propuesta. Un solo módulo, `reward/`, decide qué se gana por cada logro (por ahora, matar infectados; después, asedios y misiones) y se lo pide al sistema que lo administra. Los demás sistemas solo dicen qué pasó. Se empieza en el 11.3.
 
 ## Reparto
 
 | | Lucho (LuisP714) | Mardaks |
 | --- | --- | --- |
-| Pasos | 6 Economía, 7 Progresión, 9.2 Sistema de habilidades y catálogo, 11 Infección | 8 Ítems y resource pack, 9.1, 9.3 y 9.4 Gólems por nivel, 10 Menú de ciudad |
-| Paquetes propios | `core/`, `cities/`, `jp/`, `integration/`, `economy/`, `progression/`, `infection/` | `citizenship/`, `security/`, `items/`, `citymenu/` |
-| Archivos de configuración | `economy.yml`, claves `cities.levels.*`, `jp.*`, `infection.*` | `items.yml`, claves `security.golems.levels.*` |
+| Pasos | 6 Economía, 7 Progresión, 9.2 Sistema de habilidades y catálogo, 11 Infección, SYS-07 Recompensas | 8 Ítems y resource pack, 9.1, 9.3 y 9.4 Gólems por nivel, 10 Menú de ciudad |
+| Paquetes propios | `core/`, `cities/`, `jp/`, `integration/`, `economy/`, `progression/`, `infection/`, `ability/`, `reward/` | `citizenship/`, `security/`, `items/`, `citymenu/` |
+| Archivos de configuración | `economy.yml`, claves `cities.levels.*`, `jp.*`, `infection.yml`, `abilities.yml`, `rewards.yml` | `items.yml`, claves `security.golems.levels.*` |
 
 **Cambio de reparto (27-12-2026):** la infección pasa a Lucho, junto con el sistema de habilidades y las habilidades del catálogo (9.2: las usan los Gólems y los infectados), y los ítems, bloques personalizados, resource pack y menú de ciudad pasan a Mardaks. Así Mardaks tiene juntos los modelos del Gólem (9.4) y el resource pack (8.2), y el menú usa sobre todo su propia `security/api/`.
 
@@ -92,9 +93,9 @@ Rama `feature/citymenu`. Reglas en la propuesta, §6. Módulo `citymenu/` (depen
 
 Rama `feature/infection`. Reglas en la especificación, "Infección (paso 11)" (decisión 6 cerrada: dentro de CityCore, tiers 1 a 3, refuerzos con como mucho 1 JP, drops configurables).
 
-- [ ] **11.1 Aparición.** Módulo `infection/`. Se transforman las apariciones naturales de mobs hostiles según una puntuación de amenaza (fuerza de los jugadores cercanos guardada en memoria, cuántos van juntos, distancia a la ciudad más cercana con `TerritoryService`). El evento de aparición ocurre muchísimas veces: el cálculo tiene que ser barato (recorrer los jugadores del mundo, no buscar entidades alrededor).
-- [ ] **11.2 Dado y refuerzos.** Una tirada por mob en su primer combate (marcada en el PDC); los refuerzos no tiran; topes de refuerzos, de infectados en un radio y enfriamientos; refuerzos temporales, nunca dentro de una ciudad.
-- [ ] **11.3 Recompensas.** JP por infectado (como mucho 2) y por refuerzo (como mucho 1), sin sumar el JP normal por matar mobs; drops extra configurables por tier (ítems de Minecraft o personalizados del 8.1); los refuerzos no sueltan drops extra.
+- [x] **11.1 Aparición.** *(Hecho: `infection.yml` propio, `/cc infection threat | spawn`.)* Módulo `infection/`. Se transforman las apariciones naturales de mobs hostiles según una puntuación de amenaza (fuerza de los jugadores cercanos guardada en memoria, cuántos van juntos, distancia a la ciudad más cercana con `TerritoryService`). El evento de aparición ocurre muchísimas veces: el cálculo tiene que ser barato (recorrer los jugadores del mundo, no buscar entidades alrededor).
+- [x] **11.2 Dado y refuerzos.** *(Hecho: refuerzos de tier 1 configurable, enfriamiento por jugador.)* Una tirada por mob en su primer combate (marcada en el PDC); los refuerzos no tiran; topes de refuerzos, de infectados en un radio y enfriamientos; refuerzos temporales, nunca dentro de una ciudad.
+- [x] **11.3 Recompensas.** *(Hecho, en el módulo `reward/` de SYS-07 con `rewards.yml`: la infección solo dice qué es cada mob; JP con `JpEarningService` (enfriamiento de matar mobs); drops `custom:` a la espera del 8.1.)* JP por infectado (como mucho 2) y por refuerzo (como mucho 1), sin sumar el JP normal por matar mobs; drops extra configurables por tier (ítems de Minecraft o personalizados del 8.1); los refuerzos no sueltan drops extra.
 - [ ] **11.4 Habilidades de los infectados.** Después del 9.2: los tiers 2 y 3 usan habilidades del catálogo.
 
 ## Configuración del servidor (cualquiera, en cualquier momento)
@@ -113,6 +114,7 @@ Rama `feature/infection`. Reglas en la especificación, "Infección (paso 11)" (
 | Lucho | Sistema de habilidades en el módulo `ability/` y habilidades del catálogo (PR revisado por Mardaks) | Mardaks, 9.3; Lucho, 11 | 9.2 |
 | Lucho | `AbilityService.isAbilityEntity`: el Gólem debe ignorar las invocaciones (cancelar su objetivo hacia ellas) | Mardaks, 9.3 | 9.2b (hecho) |
 | Lucho | Regla de aliados (`AbilityContext.withAllies`): el Gólem pasa "los Gólems de su ciudad" para que Curación los cure | Mardaks, 9.3 | 9.2c (hecho) |
+| Mardaks | `items/api/` para crear un ítem personalizado por su id (drops `custom:<id>` de `rewards.yml`) | Lucho, SYS-07 | 8.1 |
 
 ## Decisiones pendientes (de la propuesta, §13)
 

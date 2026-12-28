@@ -24,6 +24,8 @@ import com.mineglicht.citycore.core.service.ServiceRegistry;
 import com.mineglicht.citycore.core.storage.AsyncSaver;
 import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
+import com.mineglicht.citycore.infection.api.InfectionService;
+import com.mineglicht.citycore.jp.api.JpEarningService;
 import com.mineglicht.citycore.jp.api.JpService;
 import com.mineglicht.citycore.jp.internal.commands.JpCommand;
 import com.mineglicht.citycore.jp.internal.listeners.JpLoadListener;
@@ -89,6 +91,7 @@ public class JpModule implements CityModule {
             loaded.values().forEach(jp::putLoaded);
         }
         services.register(JpService.class, jp);
+        services.register(JpEarningService.class, earning); // para SYS-07 Recompensas (JP con enfriamiento)
         services.get(AsyncSaver.class).register(ID, jp);
 
         MessageService messages = services.get(MessageService.class);
@@ -105,7 +108,8 @@ public class JpModule implements CityModule {
         // Obtención (paso 3.4). Después de MiningListener: en la misma prioridad Bukkit respeta el
         // orden de registro, así el "+JP" de la barra de acción queda encima del "-JP" del cobro.
         AntiExploitService antiExploit = new AntiExploitService(new NamespacedKey(plugin, "placed-ores"));
-        pluginManager.registerEvents(new EarningListener(earning, antiExploit, jp, messages), plugin);
+        pluginManager.registerEvents(new EarningListener(earning, antiExploit, jp, messages,
+                () -> services.find(InfectionService.class)), plugin);
         DistanceTracker distance = new DistanceTracker(earning, jp, messages, plugin.getServer());
         pluginManager.registerEvents(distance, plugin);
         plugin.getServer().getScheduler().runTaskTimer(plugin, distance, TICKS_PER_SECOND, TICKS_PER_SECOND);

@@ -1010,7 +1010,7 @@ El cooldown se aplicará siempre que termine un asedio, independientemente del r
 | **SYS-02 — Ciudadanía** | *Permite comprobar si un jugador pertenece a la ciudad atacada. SYS-04 no administra relaciones de ciudadanía.* |
 | **SYS-03 — JP** | *No administra JP ni sus requisitos. SYS-04 no debe duplicar sus validaciones o reglas.* |
 | **Residence** | *Proporciona la protección territorial externa que SYS-04 debe desactivar y restaurar durante los asedios.* |
-| **Sistema de recompensas** | *Administra las recompensas correspondientes a victorias, derrotas y resultados del asedio. Su ubicación en el índice todavía debe definirse.* |
+| **SYS-07 — Recompensas** | *Administra las recompensas correspondientes a victorias, derrotas y resultados del asedio.* |
 
 ## **12\. DECISIONES PENDIENTES**
 
@@ -1025,7 +1025,7 @@ Estos puntos todavía no deben considerarse definitivos ni implementarse como re
 7. Comportamiento ante reinicios o interrupciones del servidor durante un asedio.  
 8. Detalles técnicos de la integración con Residence.
 
-Las recompensas quedan fuera del alcance de SYS-04 y serán responsabilidad del futuro sistema de recompensas.
+Las recompensas quedan fuera del alcance de SYS-04 y son responsabilidad de SYS-07 — Recompensas.
 
 
 # 
@@ -1196,7 +1196,58 @@ Un porcentaje mínimo de los ciudadanos debe tener al menos cierta cantidad de J
 
 1. Valores definitivos de costes, requisitos de JP, días de inactividad y desbloqueos (se ajustan en pruebas).  
 2. Número de niveles más allá del 3.  
-3. Misiones o recompensas por nivel: fuera de esta fase.
+3. Misiones o recompensas por nivel: corresponden a SYS-07 — Recompensas; fuera de esta fase.
+
+# 
+
+# **SYS-07 — RECOMPENSAS**
+
+**Proyecto:** CITYCORE  
+**Versión:** 0.1  
+**Estado:** Reglas decididas para la Fase 2 (los valores son provisionales y se ajustan en pruebas)
+
+## **1\. OBJETIVO**
+
+Tener un solo lugar que decida qué se gana por cada logro del juego, para que las recompensas se puedan revisar y equilibrar juntas, sin buscarlas repartidas por cada sistema.
+
+Este es el "sistema de recompensas" que se mencionaba como futuro en SYS-04 §11 y §12. Las misiones y recompensas que SYS-01 §7 y la regla R16 de SYS-03 atribuían a SYS-06 pasan también a SYS-07 (SYS-06 quedó solo para la progresión de ciudad).
+
+## **2\. CÓMO FUNCIONA**
+
+* Los demás sistemas solo dicen **qué pasó** (por ejemplo, "este monstruo era un infectado de tier 3"). No deciden qué se gana.  
+* SYS-07 decide la recompensa y se la pide al sistema que la administra: los JP a SYS-03 (que aplica su antiexploit) y, más adelante, el dinero a SYS-05.  
+* Todos los valores están en un mismo archivo de configuración y se pueden cambiar sin reiniciar el servidor.
+
+## **3\. QUÉ CUBRE EN LA FASE 2: MATAR INFECTADOS**
+
+| Qué se mata | JP | Objetos extra |
+| ----- | ----- | ----- |
+| Infectado (tier 1) | 1 | A veces pepitas de hierro |
+| Corrompido (tier 2) | 1 o 2 | A veces lingotes de hierro u oro |
+| Plaga (tier 3) | 2 | A veces lingotes de oro o un diamante |
+| Refuerzo | 0 o 1 | Nunca |
+
+* Solo cuenta si lo mata un jugador, y nunca en modo creativo.  
+* Estos JP **sustituyen** a los JP normales por matar un monstruo (nunca se ganan los dos) y respetan su mismo tiempo de espera, para que no se pueda abusar.  
+* Los objetos extra se sueltan además de lo normal. Cuando existan los objetos personalizados del servidor, también podrán darse como recompensa.  
+* Los refuerzos no sueltan objetos extra, para que no se aprovechen en granjas.
+
+## **4\. DEPENDENCIAS E INTERACCIONES**
+
+| SISTEMA | RELACIÓN CON SYS-07 |
+| ----- | ----- |
+| **SYS-03 — JP** | *Suma los JP que pide SYS-07, con su antiexploit. Deja de dar el JP normal por los infectados.* |
+| **Infección del mundo** | *Indica si un monstruo es infectado (y de qué tier) o refuerzo. No reparte recompensas.* |
+| **SYS-04 — Seguridad** | *Más adelante: avisará de las victorias y derrotas de asedio para que SYS-07 dé sus recompensas.* |
+| **SYS-05 — Economía** | *Más adelante: pagará las recompensas en GLICHTCOINS desde el tesoro.* |
+
+## **5\. DECISIONES PENDIENTES**
+
+1. Valores definitivos de JP y objetos por infectado (se ajustan en pruebas).  
+2. Recompensas por victorias, derrotas y saqueos de asedio (SYS-04).  
+3. Misiones y objetivos que otorgan JP (R16).  
+4. Recompensas por nivel de ciudad.  
+5. Recompensas con objetos personalizados del servidor (cuando existan).
 
 # 
 
@@ -1236,6 +1287,8 @@ Que explorar lejos de las ciudades sea peligroso y emocionante, sin que el servi
 * Los refuerzos nunca aparecen dentro de una ciudad y desaparecen si se quedan sin nadie a quien atacar.
 
 ## **5\. RECOMPENSAS**
+
+Las decide SYS-07 — Recompensas (SYS-07 §3); la infección solo indica qué monstruo era.
 
 * Matar un infectado da algunos JP (como mucho 2); un refuerzo, como mucho 1.  
 * Los infectados pueden soltar **objetos especiales** además de lo normal, según su tier. Los refuerzos no sueltan objetos especiales, para que no se puedan aprovechar en granjas.

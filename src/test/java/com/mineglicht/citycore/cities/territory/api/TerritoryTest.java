@@ -68,4 +68,14 @@ class TerritoryTest {
         assertThrows(IllegalArgumentException.class, () -> new Territory("world", 10, 0, 0, 10));
         assertThrows(IllegalArgumentException.class, () -> Territory.centered("world", 0, 0, 0, 10));
     }
+
+    @Test
+    void distanciaAlBorde() {
+        Territory t = new Territory("world", 0, 49, 0, 49); // bloques 0..49: el borde exterior está en 50
+        assertEquals(0, t.distanceTo(25, 25));     // dentro
+        assertEquals(0, t.distanceTo(50, 10));     // justo en el borde este
+        assertEquals(10, t.distanceTo(60, 10));    // al este
+        assertEquals(5, t.distanceTo(20, -5));     // al norte
+        assertEquals(5, t.distanceTo(53, 54), 1e-9); // en diagonal: 3 y 4 → 5
+    }
 }

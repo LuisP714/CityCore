@@ -63,6 +63,8 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 | economy (SYS-05) | Costes (`economy.yml`), saldos de los jugadores, tesoro y fondo colectivo de las ciudades | core |
 | progression (SYS-06) | Nivel de ciudad y subida de nivel (paso 7.1) | core, economy, jp |
 | ability | Sistema de habilidades (paso 9.2): enfriamiento, aviso previo, efecto, bloques y entidades temporales | core |
+| infection | Infección del mundo (paso 11): apariciones naturales infectadas según la amenaza | core, cities, jp |
+| reward (SYS-07) | Recompensas (`rewards.yml`): qué se gana por cada logro; por ahora, matar infectados | core, jp, infection |
 | integration/region | CityRegionAdapter: región de cada ciudad (WorldGuard) | core |
 | integration/residence | CityResidences: regiones de Residence de los jugadores dentro de las ciudades | core, cities |
 
@@ -460,7 +462,7 @@ Plan en `docs/FLUJO_TRABAJO_FASE2.md` (paso 7). Explicación para los jugadores 
 
 ## Infección (paso 11)
 
-Decidido (decisión 6 del flujo). Dentro de CityCore, módulo `infection/` (de Lucho). Explicación para los jugadores en el análisis funcional ("Infección del mundo"). Todos los números son provisionales y van en `infection.*` de `config.yml`.
+Decidido (decisión 6 del flujo). Dentro de CityCore, módulo `infection/` (de Lucho). Explicación para los jugadores en el análisis funcional ("Infección del mundo"). Todos los números son provisionales y van en `infection.yml` (archivo propio del módulo).
 
 ### Aparición (11.1)
 - No se crean mobs: se **transforman** apariciones naturales de vanilla (`CreatureSpawnEvent` con origen `NATURAL`), solo de los mobs y mundos configurados y nunca dentro del territorio de una ciudad. Nunca hay más mobs que en un servidor normal.
@@ -486,17 +488,46 @@ Decidido (decisión 6 del flujo). Dentro de CityCore, módulo `infection/` (de L
 | 2 | Corrompido | +50 % | Velocidad I, Fuerza I | 35 % de llamar 1 o 2 |
 | 3 | Plaga | +100 % | Velocidad I, Fuerza I, Resistencia I | 50 % de llamar 2 o 3 |
 
+- **Implementación (11.1):**
+  - Valores en su propio archivo, `infection.yml` (no en `config.yml`): el evento de aparición es muy frecuente, así que se leen y comprueban de una vez en memoria y `/cc reload` los cambia enteros (con un error, se mantienen los anteriores). Claves: `worlds`, `mobs`, `player-radius`, `threat.city-distance`, `threat.jp-earned`, `threat.group-radius`, `threat.group-size` (listas de límites crecientes: cada límite alcanzado suma 1 punto), `chances.<puntuación mínima>: [tier1, tier2, tier3]` (%, suma 100 como mucho; debe empezar en 0) y `tiers.<1-3>.health-bonus` (%) / `tiers.<1-3>.effects.<efecto>: <nivel>`.
+  - Orden de las comprobaciones, de la más barata a la más cara: origen `NATURAL` → tipo de mob → mundo → jugador más cercano en `player-radius` (lista de jugadores del mundo, sin espectadores ni NPC de otros plugins, marcados con el metadato `NPC`) → fuera de una ciudad → puntuación → tirada.
+  - Distancia a la ciudad: `TerritoryService.distanceToNearestCity(mundo, x, z)` (borde del rectángulo más cercano; vacío si el mundo no tiene ciudades = lo más lejos posible).
+  - Infectado: tier en el PDC (`infection-tier`), vida máxima × (1 + `health-bonus`/100) y llena, efectos infinitos sin partículas. `InfectionService.tierOf(entidad)` (0 = normal) lo usan `jp/` y `reward/` (11.3).
+  - `/cc infection threat | spawn <tier> [mob]` (permiso `citycore.admin.infection`): tu puntuación donde estás, por partes, con sus probabilidades; e infectados de prueba delante de ti.
 ### Dado y refuerzos (11.2)
 - Una sola tirada por mob, en su primer combate con un jugador (marcada en el PDC). Los refuerzos no tiran (sin reacciones en cadena).
 - Topes configurables: refuerzos por tirada, infectados en un radio y enfriamiento por zona o jugador.
 - Los refuerzos aparecen en un sitio válido, nunca dentro de una ciudad, y desaparecen si se quedan sin objetivo.
 
+- **Implementación (11.2):**
+  - El primer combate se detecta con `EntityDamageByEntityEvent` (en `MONITOR`) en los dos sentidos; quien causa el daño es el de `DamageSource.getCausingEntity` (con una flecha, quien la disparó). La tirada queda marcada en el PDC (`infection-rolled`); los refuerzos llevan `infection-reinforcement` y nunca tiran. `InfectionService.isReinforcement(entidad)` para el 11.3.
+  - Orden: enfriamiento del jugador → tirada (`reinforcements.calls.<tier>`: `chance`, `min`, `max`; tope `max-per-roll`) → única búsqueda de entidades, los infectados en `nearby-radius` (tope `max-infected-nearby`) → sitios.
+  - Los refuerzos son del mismo tipo que quien llama, del tier `reinforcements.tier` (decidido: 1, configurable; 0 = mobs normales), van a por el jugador y aparecen con origen `CUSTOM` (sin JP normal por matarlos). Sitio: al azar entre `min-distance` y `max-distance`, suelo sólido y dos bloques libres en `height-range` hacia arriba y abajo, chunk cargado y fuera de las ciudades; `spawn-attempts` intentos por refuerzo. Al llegar suena `sound`.
+  - Enfriamiento por jugador (decidido: no por zona), `player-cooldown`, en memoria.
+  - No se guardan con el chunk (`setPersistent(false)`); los que queden marcados se borran al cargarse. Cada `check-every` (leído al arrancar) se revisan y desaparecen los que llevan `lost-target-time` sin objetivo; al apagar se quitan todos.
+
 ### Recompensas (11.3)
 - JP al matar un infectado, como mucho 2 (tier 1 → 1, tier 2 → 1–2, tier 3 → 2); los refuerzos, como mucho 1. Configurable, con el enfriamiento de JP que ya existe. Los infectados y los refuerzos no dan además el JP normal de `jp.earning.mob-kill` (cambio en `jp/`).
 - Drops extra configurables por tier: cada línea con ítem, probabilidad y cantidad. El ítem puede ser de Minecraft o un ítem personalizado de `items.yml` (paso 8.1, de Mardaks; hasta entonces esas líneas se saltan con un aviso en la consola). Los refuerzos no sueltan drops extra.
 
+- **Implementación (11.3):** las recompensas no son de la infección sino de SYS-07 (ver "Recompensas (SYS-07)"). La infección solo dice qué es cada mob (`InfectionService.tierOf` / `isReinforcement`); `jp/` no da el JP normal de `jp.earning.mob-kill` a los infectados ni a los refuerzos (pregunta a `InfectionService` en cada uso con `services.find`, porque `infection` depende de `jp`).
+
 ### Habilidades de los infectados (11.4)
 - Después del 9.2: los tiers 2 y 3 pueden usar habilidades del catálogo (por ejemplo, Destello o Atracción). Sirve también para probar las habilidades.
+
+## Recompensas (SYS-07)
+
+Decidido. Módulo `reward/` (de Lucho), de la Fase 2. Explicación para los jugadores en el análisis funcional ("SYS-07 — Recompensas"). Es el "sistema de recompensas" que SYS-04 dejaba para el futuro; también recibe las misiones y recompensas que SYS-01 §7 y la regla R16 atribuían a SYS-06.
+
+- Regla: los demás sistemas solo dicen qué pasó (con su API o sus eventos); SYS-07 decide la recompensa y se la pide a quien la administra (los JP a SYS-03 con `JpEarningService`, el dinero a SYS-05 más adelante). Ningún otro módulo reparte recompensas.
+- Valores en su propio archivo, `rewards.yml` (recargable con `/cc reload`; con un error se mantienen los anteriores). Todos provisionales.
+- Depende de core, jp e infection. Sin tablas: los JP los guarda SYS-03.
+- **Infección (sección `infection`):**
+  - JP: `infection.jp.<1-3>` e `infection.jp.reinforcement` (`min`, `max`), sorteados al matar. Se suman con `JpEarningService.earnFixed(jugador, "mob-kill", cantidad, motivo)`: sin dado ni tramo y con el enfriamiento de `jp.earning.mob-kill.cooldown` (compartido con el JP normal). Aviso en la barra de acción `reward.infection-jp`.
+  - Drops: `infection.drops.<1-3>` (líneas `item`, `chance` en %, `min`, `max`), en `HIGH`; nunca a los refuerzos. Las líneas `custom:<id>` se saltan, con un aviso en la consola al cargar, hasta que existan los ítems de `items.yml` (paso 8.1).
+  - Solo si mató un jugador que no está en creativo (`InfectionRewardListener`; el JP en `MONITOR`).
+- `JpEarningService` (nuevo en `jp/api/`, lo registra `jp` al activarse, implementado por `JpEarningEngine`): JP fijos con el enfriamiento de una actividad de `jp.earning`, para que ningún módulo sume JP saltándose el antiexploit.
+- Pendiente (no implementar aún): recompensas de asedio (victoria, derrota, saqueo), misiones, recompensas por nivel de ciudad.
 
 ## Contratos entre módulos
 

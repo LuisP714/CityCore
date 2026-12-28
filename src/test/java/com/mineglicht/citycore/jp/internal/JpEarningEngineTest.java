@@ -122,6 +122,21 @@ class JpEarningEngineTest {
         assertEquals(1, engine.tryEarn(ANA, Activity.MOB_KILL, mob));
     }
 
+    /** JP fijos de un infectado (paso 11.3): sin dado, con el enfriamiento de matar mobs. */
+    @Test
+    void jpFijosConElMismoEnfriamiento() {
+        dice = 0.99; // el dado perdería: aquí no se usa
+        assertEquals(2, engine.earnFixed(ANA, Activity.MOB_KILL, 2, "prueba"));
+        assertEquals(0, engine.earnFixed(ANA, Activity.MOB_KILL, 2, "prueba"), "En enfriamiento");
+        now += 3 * SECOND;
+        assertEquals(0, engine.earnFixed(ANA, Activity.MOB_KILL, 0, "prueba"), "Cantidad 0: nada");
+        assertEquals(1, engine.earnFixed(ANA, Activity.MOB_KILL, 1, "prueba"));
+        assertEquals(3, jp.getBalance(ANA));
+        // Por su clave (API para otros módulos): comparte el mismo enfriamiento.
+        assertEquals(0, engine.earnFixed(ANA, "mob-kill", 1, "prueba"), "En enfriamiento");
+        assertThrows(IllegalArgumentException.class, () -> engine.earnFixed(ANA, "volar", 1, "prueba"));
+    }
+
     @Test
     void perderNoActivaElEnfriamiento() {
         Reward mob = engine.mobKillReward(SpawnReason.NATURAL).orElseThrow();

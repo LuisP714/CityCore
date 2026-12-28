@@ -47,7 +47,7 @@ com.mineglicht.citycore
 │   │                                     setspecialization, expand, border (+ CommandSupport)
 │   ├── (especialización: texto libre en City, sin enum; depende del mapa)
 │   └── territory/
-│       ├── api/ Territory, Direction, TerritoryService, events/ TerritoryExpanded
+│       ├── api/ Territory, Direction, TerritoryService (también distanceToNearestCity), events/ TerritoryExpanded
 │       └── internal/
 │           ├── TerritoryServiceImpl, TerritoryRepository
 │           ├── OverlapValidator          intersección de rectángulos y distancia mínima
@@ -125,6 +125,26 @@ com.mineglicht.citycore
 │       │                                 PullAbility (atraccion); Aim: dirección hacia el objetivo y enemigo a la vista
 │       └── commands/ AbilityCommand     /cc ability [habilidad] (prueba, admin)
 │
+├── infection/                            Infección del mundo (paso 11)
+│   ├── api/ InfectionService            tierOf(entidad): 0 normal, 1 a 3 infectado; isReinforcement(entidad) (lo usan jp/ y reward/)
+│   └── internal/
+│       ├── InfectionModule               depende de cities y jp; carga infection.yml y lo apunta en ReloadRegistry
+│       ├── InfectionSettings             infection.yml leído y comprobado (inmutable; se cambia entero)
+│       ├── ThreatCalculator              puntuación de amenaza por tramos (ciudad, JP ganados, grupo)
+│       ├── TierRoller                    tier según la tabla de probabilidades
+│       ├── TierApplier                   marcas PDC (tier, ya tiró, refuerzo), vida extra y efectos sin partículas; es el InfectionService
+│       ├── InfectionCombatListener       primer combate con un jugador: una tirada de refuerzos por infectado
+│       ├── ReinforcementPlanner          cuántos refuerzos (tabla y topes) y enfriamiento por jugador
+│       ├── ReinforcementSpawner          sitios válidos, aparición, vigilancia y limpieza de los refuerzos
+│       ├── InfectionSpawnListener        transforma apariciones NATURAL (comprobaciones de barata a cara)
+│       └── commands/ InfectionCommand   /cc infection threat | spawn <tier> [mob] (admin)
+│
+├── reward/                               SYS-07 Recompensas: qué se gana por cada logro (por ahora, matar infectados)
+│   └── internal/
+│       ├── RewardModule                  depende de jp e infection; carga rewards.yml y lo apunta en ReloadRegistry
+│       ├── RewardSettings                rewards.yml leído y comprobado (inmutable; se cambia entero)
+│       └── InfectionRewardListener       al matar un infectado: JP (JpEarningService) y drops extra por tier (no los refuerzos)
+│
 ├── citizenship/                          SYS-02
 │   ├── api/ CitizenshipService (amplía CitizenLookup), events/ CitizenJoined, CitizenRemoved
 │   └── internal/
@@ -143,11 +163,11 @@ com.mineglicht.citycore
 │       └── NaturalTerrainHeight          altura natural apuntada una vez por chunk (PDC), no WORLD_SURFACE_WG
 │
 ├── jp/                                   SYS-03
-│   ├── api/ JpService, SpendResult, events/ JpChanged
+│   ├── api/ JpService, SpendResult, JpEarningService (JP fijos con el enfriamiento de una actividad, para reward/), events/ JpChanged
 │   └── internal/
 │       ├── JpModule, JpServiceImpl       saldos en memoria (se cargan al conectarse, sin sacarlos)
 │       ├── JpRepository                  tabla jp_balances
-│       ├── JpEarningEngine               obtención: probabilidad × tramo del saldo, enfriamiento (jp.earning)
+│       ├── JpEarningEngine               obtención: probabilidad × tramo del saldo, enfriamiento (jp.earning); es el JpEarningService
 │       ├── AntiExploitService            minerales colocados por jugadores (marcas en el chunk)
 │       ├── commands/JpCommand            /cc jp [jugador | give|take|set]
 │       ├── RequirementService            requisitos y costes (jp.mining y jp.items de config.yml)

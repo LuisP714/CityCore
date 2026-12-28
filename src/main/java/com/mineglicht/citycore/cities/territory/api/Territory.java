@@ -49,6 +49,17 @@ public record Territory(String world, int minX, int maxX, int minZ, int maxZ) {
     }
 
     /**
+     * Distancia en horizontal desde el punto (x, z) hasta el borde del territorio
+     * (0 si está dentro). No mira el mundo: el que llama compara antes el mundo.
+     */
+    public double distanceTo(double x, double z) {
+        // Los bloques son inclusivos: el borde exterior está en maxX + 1.
+        double dx = Math.max(0, Math.max(minX - x, x - (maxX + 1)));
+        double dz = Math.max(0, Math.max(minZ - z, z - (maxZ + 1)));
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    /**
      * true si los dos territorios se tocan o quedan a menos de gap bloques libres
      * entre ellos. Con gap = 0 pueden estar pegados (lado con lado) pero no solaparse.
      * En mundos distintos nunca chocan.

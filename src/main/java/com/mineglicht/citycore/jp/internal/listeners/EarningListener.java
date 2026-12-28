@@ -3,6 +3,7 @@ package com.mineglicht.citycore.jp.internal.listeners;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 import org.bukkit.GameMode;
 import org.bukkit.block.Block;
@@ -24,6 +25,7 @@ import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import com.mineglicht.citycore.core.message.MessageService;
+import com.mineglicht.citycore.infection.api.InfectionService;
 import com.mineglicht.citycore.jp.api.JpService;
 import com.mineglicht.citycore.jp.internal.AntiExploitService;
 import com.mineglicht.citycore.jp.internal.JpEarningEngine;
@@ -40,6 +42,7 @@ import com.mineglicht.citycore.jp.internal.JpEarningEngine.Reward;
  *   Si un pistón lo mueve, la marca se mueve con él.
  * - Solo cuentan los cultivos maduros (la espera de crecimiento ya es el límite).
  * - Solo cuentan los mobs hostiles que mató un jugador, y no los de orígenes excluidos (spawner, huevo...).
+ * - Los infectados y sus refuerzos (paso 11) no dan el JP normal: su JP lo da SYS-07 Recompensas.
  */
 public class EarningListener implements Listener {
 
@@ -47,9 +50,12 @@ public class EarningListener implements Listener {
     private final AntiExploitService antiExploit;
     private final JpService jp;
     private final MessageService messages;
+    private final Supplier<Optional<InfectionService>> infection;
 
+    /** @param infection la infección (paso 11), pedida en cada uso: depende de jp, así que no puede ser dependencia */
     public EarningListener(JpEarningEngine engine, AntiExploitService antiExploit, JpService jp,
-                           MessageService messages) {
+                           MessageService messages, Supplier<Optional<InfectionService>> infection) {
+        this.infection = infection;
         this.engine = engine;
         this.antiExploit = antiExploit;
         this.jp = jp;
@@ -91,6 +97,11 @@ public class EarningListener implements Listener {
         LivingEntity entity = event.getEntity();
         Player killer = entity.getKiller();
         if (!(entity instanceof Enemy) || killer == null || killer.getGameMode() == GameMode.CREATIVE) {
+            return;
+        }
+        // Infectados y refuerzos (paso 11): no dan el JP normal; el suyo lo da SYS-07 Recompensas.
+        if (infection.get().map(service -> service.tierOf(entity) > 0 || service.isReinforcement(entity))
+                .orElse(false)) {
             return;
         }
         engine.mobKillReward(entity.getEntitySpawnReason()).ifPresent(reward -> earn(killer, Activity.MOB_KILL, reward));
