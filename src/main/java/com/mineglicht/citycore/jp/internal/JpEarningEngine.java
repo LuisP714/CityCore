@@ -20,6 +20,7 @@ import java.util.logging.Logger;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 
+import com.mineglicht.citycore.jp.api.JpEarningService;
 import com.mineglicht.citycore.jp.api.JpService;
 
 /**
@@ -35,7 +36,7 @@ import com.mineglicht.citycore.jp.api.JpService;
  * si cambia la sección (tras /cc reload); si la nueva tiene un error, se sigue con la anterior.
  * Se usa desde el hilo principal.
  */
-public class JpEarningEngine {
+public class JpEarningEngine implements JpEarningService {
 
     /** Actividades que dan JP, con su clave en config.yml y en messages.yml. */
     public enum Activity {
@@ -155,6 +156,39 @@ public class JpEarningEngine {
             lastEarned.computeIfAbsent(playerId, id -> new EnumMap<>(Activity.class)).put(activity, now);
         }
         return reward.amount();
+    }
+
+    /**
+     * JP fijos (sin dado ni tramo), con el mismo enfriamiento de la actividad: por ejemplo,
+     * matar un infectado, que da una cantidad decidida por SYS-07 Recompensas.
+     */
+    @Override
+    public long earnFixed(UUID playerId, String activity, long amount, String reason) {
+        for (Activity value : Activity.values()) {
+            if (value.key().equals(activity)) {
+                return earnFixed(playerId, value, amount, reason);
+            }
+        }
+        throw new IllegalArgumentException("No existe la actividad de JP '" + activity + "'.");
+    }
+
+    /** @return los JP ganados, o 0 (cantidad 0 o en enfriamiento) */
+    public long earnFixed(UUID playerId, Activity activity, long amount, String reason) {
+        if (amount <= 0) {
+            return 0;
+        }
+        long now = nanoTime.getAsLong();
+        long cooldown = current().cooldowns().get(activity) * 1_000_000_000L;
+        EnumMap<Activity, Long> last = lastEarned.get(playerId);
+        Long lastTime = last == null ? null : last.get(activity);
+        if (lastTime != null && now - lastTime < cooldown) {
+            return 0;
+        }
+        jp.add(playerId, amount, reason);
+        if (cooldown > 0) {
+            lastEarned.computeIfAbsent(playerId, id -> new EnumMap<>(Activity.class)).put(activity, now);
+        }
+        return amount;
     }
 
     /** Al desconectarse, para no acumular jugadores. */

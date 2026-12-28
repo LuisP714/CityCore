@@ -24,7 +24,7 @@ import com.mineglicht.citycore.jp.internal.JpRepository;
 import com.mineglicht.citycore.jp.internal.JpServiceImpl;
 
 /**
- * /cc jp: tu saldo de JP.
+ * /cc jp: tu saldo de JP y los que ganaste en total.
  * Con citycore.admin.jp además:
  *   /cc jp &lt;jugador&gt;                        saldo de otro jugador
  *   /cc jp give|take|set &lt;jugador&gt; &lt;cantidad&gt; dar, quitar (sin bajar de 0) o fijar
@@ -82,7 +82,8 @@ public class JpCommand implements SubCommand {
     public void execute(CommandSender sender, String[] args) {
         if (args.length == 0) {
             if (sender instanceof Player player) {
-                messages.send(sender, "jp.balance", "amount", jp.getBalance(player.getUniqueId()));
+                UUID id = player.getUniqueId();
+                messages.send(sender, "jp.balance", "amount", jp.getBalance(id), "total", jp.getTotalEarned(id));
             } else {
                 messages.send(sender, "command.usage", "command", getName(), "usage", getUsage());
             }
@@ -96,7 +97,8 @@ public class JpCommand implements SubCommand {
         if (!OPERATIONS.contains(operation)) {
             // /cc jp <jugador>
             withPlayer(sender, args[0], (id, name) ->
-                    messages.send(sender, "jp.balance-other", "player", name, "amount", jp.getBalance(id)));
+                    messages.send(sender, "jp.balance-other", "player", name, "amount", jp.getBalance(id),
+                            "total", jp.getTotalEarned(id)));
             return;
         }
         if (args.length < 3) {
@@ -157,12 +159,12 @@ public class JpCommand implements SubCommand {
             logger.log(Level.SEVERE, "No se pudo leer el saldo de JP de " + displayName + ".", error);
             messages.send(sender, "jp.load-error", "player", displayName);
         };
-        database.submit(c -> repository.load(c, id)).whenCompleteAsync((balance, error) -> {
+        database.submit(c -> repository.load(c, id)).whenCompleteAsync((loaded, error) -> {
             if (error != null) {
                 onError.accept(error);
                 return;
             }
-            jp.putLoaded(id, balance); // si mientras tanto se conectó, manda lo que ya hay en memoria
+            jp.putLoaded(loaded); // si mientras tanto se conectó, manda lo que ya hay en memoria
             action.run(id, displayName);
         }, mainThread);
     }

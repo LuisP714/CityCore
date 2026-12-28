@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.UUID;
 import java.util.function.Consumer;
-import java.util.function.DoubleSupplier;
+import java.util.function.IntToDoubleFunction;
 import java.util.function.IntSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -45,14 +45,17 @@ public class ExpansionService {
     private final EconomyService economy;
     private final CityRegionAdapter regions;
     private final IntSupplier maxPerCommand;
-    private final DoubleSupplier pricePerBlock;
+    private final IntToDoubleFunction pricePerBlock;
     private final Consumer<Event> events;
     private final Logger logger;
 
-    /** Los valores de config.yml (expansion.*) se leen en cada uso. */
+    /**
+     * @param maxPerCommand expansion.max-per-command de config.yml, leído en cada uso
+     * @param pricePerBlock precio por bloque según el nivel de la ciudad (EconomyCosts, economy.yml)
+     */
     public ExpansionService(CityService cities, TerritoryServiceImpl territories, CityLevelService levels,
                             EconomyService economy, CityRegionAdapter regions, IntSupplier maxPerCommand,
-                            DoubleSupplier pricePerBlock, Consumer<Event> events, Logger logger) {
+                            IntToDoubleFunction pricePerBlock, Consumer<Event> events, Logger logger) {
         this.cities = cities;
         this.territories = territories;
         this.levels = levels;
@@ -87,10 +90,11 @@ public class ExpansionService {
         }
         // 2 y 3. Tamaño máximo del nivel y choque con otros territorios.
         Territory after = before.expand(direction, blocks);
-        territories.validate(cityId, after, levels.getLevel(cityId), this::nameOf);
+        int level = levels.getLevel(cityId);
+        territories.validate(cityId, after, level, this::nameOf);
 
         // 4. Cobro al fondo colectivo.
-        long cost = cost(blocks, before.sideLength(direction));
+        long cost = cost(blocks, before.sideLength(direction), level);
         String reason = "expansión de " + city.name() + ": " + blocks + " bloques al " + direction.getDisplayName();
         charge(cityId, cost, reason);
 
@@ -105,13 +109,13 @@ public class ExpansionService {
     }
 
     /**
-     * Coste = bloques nuevos de superficie × expansion.price-per-block, redondeado
+     * Coste = bloques nuevos de superficie × precio por bloque del nivel de la ciudad, redondeado
      * hacia arriba (la economía usa enteros y así nunca se cobra de menos).
      * Se usa BigDecimal porque con double 0.1 × 30 da 3.0000000000000004 y se
      * redondearía a 4.
      */
-    long cost(int blocks, int sideLength) {
-        double price = pricePerBlock.getAsDouble();
+    long cost(int blocks, int sideLength, int cityLevel) {
+        double price = pricePerBlock.applyAsDouble(cityLevel);
         long newBlocks = (long) blocks * sideLength;
         return BigDecimal.valueOf(price).multiply(BigDecimal.valueOf(newBlocks))
                 .setScale(0, RoundingMode.CEILING).longValueExact();

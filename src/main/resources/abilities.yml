@@ -1,0 +1,176 @@
+# Habilidades (paso 9.2): valores de cada habilidad del catálogo.
+# Las lanzan el Gólem (paso 9.3) y los infectados (paso 11.4); para probarlas: /cc ability <habilidad>.
+# Tiempos en segundos (admiten decimales: 0.5 = medio segundo).
+# Se recarga con /cc reload: si algo está mal, se avisa y se mantienen los valores anteriores.
+
+# Aviso previo, igual para todas: un sonido y partículas sobre quien la lanza,
+# "warning" segundos antes del efecto, para que los jugadores puedan reaccionar.
+warning:
+  sound: "minecraft:block.note_block.chime"   # PROVISIONAL
+  particle: ELECTRIC_SPARK                    # PROVISIONAL (partícula simple, sin datos extra)
+  particle-count: 20                          # PROVISIONAL
+
+# /cc ability: distancia a la que se busca la criatura a la que miras (bloques).
+test-command:
+  target-range: 20   # PROVISIONAL
+
+# Cada habilidad: cooldown (segundos entre usos de la misma), warning (segundos de aviso; 0 = sin aviso)
+# y sus propios valores. Una habilidad que no esté aquí queda desactivada.
+abilities:
+  # Lentitud: ralentiza al objetivo. level 1 = Lentitud I.
+  lentitud:
+    cooldown: 8     # PROVISIONAL
+    warning: 0      # PROVISIONAL
+    duration: 3     # PROVISIONAL
+    level: 1        # PROVISIONAL
+
+  # Empuje en área: aleja a todos los enemigos que estén a menos de "radius" bloques, mire
+  # adonde mire quien la lanza. strength y lift: fuerza horizontal y hacia arriba.
+  empuje:
+    cooldown: 12    # PROVISIONAL
+    warning: 0.75   # PROVISIONAL
+    radius: 7       # PROVISIONAL
+    strength: 2     # PROVISIONAL
+    lift: 0.7       # PROVISIONAL
+
+  # Humo: semiesfera de humo (tan alta como su radio) que deja ciegos a los enemigos dentro.
+  # duration: lo que dura; blindness: segundos de ceguera (se renueva en cada revisión, así que
+  # conviene que sea más que check-every); check-every: segundos entre revisiones;
+  # puffs: bocanadas por revisión; puff-particles: partículas por bocanada; puff-spread: bloques
+  # que se reparte cada bocanada. Más bocanadas o partículas = más espeso, pero más carga para
+  # los jugadores (las bocanadas cuestan un paquete cada una; las partículas, solo a su juego).
+  humo:
+    cooldown: 20                    # PROVISIONAL
+    warning: 0.5                    # PROVISIONAL
+    radius: 5                       # PROVISIONAL
+    duration: 6                     # PROVISIONAL
+    blindness: 2                    # PROVISIONAL
+    check-every: 0.5                # PROVISIONAL
+    particle: CAMPFIRE_COSY_SMOKE   # PROVISIONAL (partícula simple)
+    puffs: 40                       # PROVISIONAL
+    puff-particles: 6               # PROVISIONAL
+    puff-spread: 0.6                # PROVISIONAL
+
+  # Muro: muro temporal entre quien la lanza y su objetivo. distance: bloques delante;
+  # width y height en bloques; block: bloque sólido que no caiga.
+  muro:
+    cooldown: 25        # PROVISIONAL
+    warning: 0.5        # PROVISIONAL
+    distance: 3         # PROVISIONAL
+    width: 5            # PROVISIONAL
+    height: 3           # PROVISIONAL
+    block: COBBLESTONE  # PROVISIONAL
+    duration: 6         # PROVISIONAL
+
+  # Invocación: criaturas temporales que van a por el objetivo. entity: criatura con IA;
+  # radius: a cuántos bloques de quien la lanza aparecen.
+  invocacion:
+    cooldown: 30      # PROVISIONAL
+    warning: 1        # PROVISIONAL
+    entity: ZOMBIE    # PROVISIONAL
+    count: 2          # PROVISIONAL
+    radius: 2         # PROVISIONAL
+    duration: 15      # PROVISIONAL
+
+  # Desviar proyectiles: escudo que rebota flechas y demás proyectiles hacia atrás.
+  # speed-multiplier: velocidad del rebote (1 = la misma con la que llegó).
+  desviar:
+    cooldown: 20            # PROVISIONAL
+    warning: 0.25           # PROVISIONAL
+    duration: 4             # PROVISIONAL
+    speed-multiplier: 1     # PROVISIONAL
+
+  # Señuelos: copias quietas de quien la lanza, con poca vida, y quien la lanza se vuelve invisible.
+  # health en puntos de vida (2 = un corazón); invisibility en segundos (0 = sin invisibilidad).
+  senuelos:
+    cooldown: 30        # PROVISIONAL
+    warning: 0.5        # PROVISIONAL
+    count: 2            # PROVISIONAL
+    radius: 2           # PROVISIONAL
+    health: 10          # PROVISIONAL
+    duration: 10        # PROVISIONAL
+    invisibility: 3     # PROVISIONAL
+
+  # Destello: ceguera breve a los enemigos cercanos que miran a quien la lanza (cono de "angle"
+  # grados) y lo tienen a la vista. particle: partícula simple del fogonazo.
+  destello:
+    cooldown: 18          # PROVISIONAL
+    warning: 0.75         # PROVISIONAL
+    radius: 10            # PROVISIONAL
+    angle: 60             # PROVISIONAL
+    duration: 2           # PROVISIONAL
+    particle: END_ROD     # PROVISIONAL (partícula simple)
+    particle-count: 40    # PROVISIONAL
+
+  # Onda sísmica: avanza por el suelo un bloque cada "step-every" segundos; lanza hacia arriba y
+  # ralentiza a los enemigos que pilla (una vez cada uno). height: bloques por encima y por
+  # debajo de la onda en los que pilla a alguien; particles: partículas por paso.
+  onda:
+    cooldown: 20          # PROVISIONAL
+    warning: 0.75         # PROVISIONAL
+    length: 12            # PROVISIONAL
+    width: 3              # PROVISIONAL
+    step-every: 0.1       # PROVISIONAL
+    lift: 0.8             # PROVISIONAL
+    slowness: 3           # PROVISIONAL
+    slowness-level: 2     # PROVISIONAL
+    height: 1.5           # PROVISIONAL
+    particle: CLOUD       # PROVISIONAL (partícula simple)
+    particles: 12         # PROVISIONAL
+
+  # Revelar: los enemigos cercanos brillan a través de las paredes (lo ven todos los jugadores).
+  revelar:
+    cooldown: 25      # PROVISIONAL
+    warning: 0        # PROVISIONAL
+    radius: 20        # PROVISIONAL
+    duration: 8       # PROVISIONAL
+
+  # Zona de fuego: línea de llamas (partículas, no fuego de verdad: no quema casas) que prende a
+  # los enemigos que la pisan. fire: segundos ardiendo; puffs, puff-particles, puff-spread: como
+  # en humo; height: bloques por encima y por debajo de la línea en los que alcanza a alguien.
+  fuego:
+    cooldown: 22          # PROVISIONAL
+    warning: 0.75         # PROVISIONAL
+    length: 10            # PROVISIONAL
+    width: 2              # PROVISIONAL
+    duration: 6           # PROVISIONAL
+    check-every: 0.5      # PROVISIONAL
+    fire: 3               # PROVISIONAL
+    height: 1.5           # PROVISIONAL
+    particle: FLAME       # PROVISIONAL (partícula simple)
+    puffs: 30             # PROVISIONAL
+    puff-particles: 3     # PROVISIONAL
+    puff-spread: 0.2      # PROVISIONAL
+
+  # Curación: cura a los aliados cercanos (para el Gólem, los Gólems de su ciudad). amount en
+  # puntos de vida (2 = un corazón); include-caster: si también se cura quien la lanza.
+  curacion:
+    cooldown: 25            # PROVISIONAL
+    warning: 0.5            # PROVISIONAL
+    radius: 12              # PROVISIONAL
+    amount: 20              # PROVISIONAL
+    include-caster: true    # PROVISIONAL
+    particle: HEART         # PROVISIONAL (partícula simple)
+    particle-count: 6       # PROVISIONAL
+
+  # Torreta: dispensador decorativo (no se puede golpear) que dispara flechas al enemigo más
+  # cercano a la vista. distance: bloques al lado de quien la lanza; arrow-speed en bloques por
+  # tick; damage: daño base de la flecha (el de vanilla es 2; crece con la velocidad).
+  torreta:
+    cooldown: 35        # PROVISIONAL
+    warning: 1          # PROVISIONAL
+    duration: 10        # PROVISIONAL
+    distance: 2         # PROVISIONAL
+    range: 16           # PROVISIONAL
+    fire-every: 1       # PROVISIONAL
+    arrow-speed: 2      # PROVISIONAL
+    damage: 2           # PROVISIONAL
+
+  # Atracción: tira del objetivo (o del enemigo más cercano a la vista) hacia quien la lanza.
+  # strength: fuerza por bloque de distancia (así cae cerca venga de donde venga); lift: hacia arriba.
+  atraccion:
+    cooldown: 15        # PROVISIONAL
+    warning: 0.5        # PROVISIONAL
+    range: 15           # PROVISIONAL
+    strength: 0.12      # PROVISIONAL
+    lift: 0.6           # PROVISIONAL

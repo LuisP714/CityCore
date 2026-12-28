@@ -58,7 +58,7 @@ help:
   entry: "<aqua>  /cc <command><usage></aqua><dark_gray> — </dark_gray><light_purple><description>"
   # Descripción de cada comando en la ayuda (si falta, se usa la del plugin).
   commands:
-    reload: "Recarga config.yml y messages.yml"
+    reload: "Recarga los archivos de configuración y los mensajes"
     create: "Crea una ciudad en tu posición"
     delete: "Elimina una ciudad y todos sus datos"
     info: "Información de una ciudad"
@@ -69,11 +69,18 @@ help:
     expand: "Amplía el territorio de tu ciudad hacia donde miras"
     border: "Muestra con partículas el borde de una ciudad"
     jp: "Muestra tu saldo de JP"
+    money: "Muestra tu saldo de GLICHTCOINS"
+    fund: "Fondo de tu ciudad y donaciones"
+    treasury: "Tesoro del Estado: estado, premios y sanciones"
+    gm: "Muestra tu saldo de GLICHTMINES"
+    level: "Nivel de la ciudad y requisitos para subir"
+    ability: "Prueba una habilidad del catálogo"
+    infection: "Prueba la infección: amenaza donde estás e infectados de prueba"
     citizen: "Consulta, asigna o quita la ciudad de un jugador"
     siege: "Estado del asedio de una ciudad"
     golems: "Lista, recoloca o repone los Gólems de una ciudad"
 
-# /cc reload: <file> (config.yml o messages.yml), <error>
+# /cc reload: <file> (messages.yml, config.yml, economy.yml…), <error>
 reload:
   success: "<prefix><aqua><file> recargado."
   error: "<prefix><dark_purple><error> Se mantiene el <file> anterior."
@@ -156,6 +163,8 @@ info:
   state: "<dark_gray>  » <light_purple>Estado: <aqua><state>"
   # <level>
   level: "<dark_gray>  » <light_purple>Nivel: <aqua><level>"
+  # <fund> (fondo colectivo, en GLICHTCOINS)
+  fund: "<dark_gray>  » <light_purple>Fondo: <aqua><fund> GC"
   # <citizens>, <capacity>
   citizens: "<dark_gray>  » <light_purple>Habitantes: <aqua><citizens></aqua><dark_gray>/</dark_gray><aqua><capacity>"
   # <spawn>
@@ -221,12 +230,112 @@ border:
   other-world: "<prefix><dark_purple><light_purple><city></light_purple> está en otro mundo (<light_purple><world></light_purple>)."
   # <city>, <territory>
   showing: "<prefix><light_purple>Borde de <aqua><city></aqua>: <aqua><territory>"
+# Moneda tal como la ven los demás plugins por Vault (texto plano: sin colores ni <prefix>).
+currency:
+  singular: "GLICHTCOIN"
+  plural: "GLICHTCOINS"
+  # <amount>
+  format: "<amount> GC"
+# Errores que devuelve la economía a otros plugins por Vault (pueden enseñarlos al jugador; texto plano).
+vault:
+  negative: "La cantidad no puede ser negativa."
+  no-account: "El jugador no tiene cuenta de GLICHTCOINS."
+  insufficient-funds: "No hay saldo suficiente."
+  treasury-empty: "El tesoro del Estado no tiene fondos para este pago."
+  not-supported: "CityCore no tiene bancos ni cuentas compartidas: las ciudades usan su fondo colectivo."
+  unknown-currency: "Moneda desconocida: CityCore solo usa GLICHTCOINS por Vault."
+# GLICHTCOINS (GC): saldo de los jugadores
+money:
+  # <amount>
+  balance: "<prefix><light_purple>Tienes <aqua><amount> GC</aqua>."
+  # <player>, <amount>
+  balance-other: "<prefix><aqua><player></aqua><light_purple> tiene <aqua><amount> GC</aqua>."
+  # <amount> (al entrar por primera vez)
+  welcome: "<prefix><light_purple>Recibiste <aqua><amount> GC</aqua> del Estado para empezar."
+  # <player>
+  unknown-player: "<prefix><dark_purple>No se conoce al jugador '<light_purple><player></light_purple>' (debe haber entrado alguna vez al servidor)."
+  no-account: "<prefix><aqua><player></aqua><dark_purple> aún no tiene cuenta de GLICHTCOINS (no ha entrado desde que existe la economía)."
+  invalid-amount: "<prefix><dark_purple>La cantidad debe ser un número entero de <light_purple>1</light_purple> o más."
+# /cc treasury: tesoro del Estado
+treasury:
+  # <treasury>, <balances> (suma de los saldos de los jugadores), <funds> (suma de los fondos de las ciudades), <total> (dinero total emitido)
+  status: "<prefix><light_purple>Tesoro: <aqua><treasury> GC</aqua><dark_gray> · </dark_gray>Jugadores: <aqua><balances> GC</aqua><dark_gray> · </dark_gray>Ciudades: <aqua><funds> GC</aqua><dark_gray> · </dark_gray>Total emitido: <aqua><total> GC"
+  balanced: "<prefix><light_purple>El dinero cuadra."
+  # <difference> (tesoro + jugadores + ciudades - total emitido)
+  unbalanced: "<prefix><dark_purple>¡El dinero NO cuadra! Diferencia: <light_purple><difference> GC</light_purple>. Revisa la consola."
+  # <treasury>
+  not-enough: "<prefix><dark_purple>El tesoro no alcanza: tiene <light_purple><treasury> GC</light_purple>."
+  # <player>, <amount>, <balance>
+  given: "<prefix><light_purple>El tesoro dio <aqua><amount> GC</aqua> a <aqua><player></aqua>. <dark_gray>Saldo: </dark_gray><aqua><balance> GC"
+  taken: "<prefix><light_purple>Se quitaron <aqua><amount> GC</aqua> a <aqua><player></aqua> para el tesoro. <dark_gray>Saldo: </dark_gray><aqua><balance> GC"
+  # <city>, <amount>, <fund>
+  given-city: "<prefix><light_purple>El tesoro dio <aqua><amount> GC</aqua> al fondo de <aqua><city></aqua>. <dark_gray>Fondo: </dark_gray><aqua><fund> GC"
+  taken-city: "<prefix><light_purple>Se quitaron <aqua><amount> GC</aqua> del fondo de <aqua><city></aqua> para el tesoro. <dark_gray>Fondo: </dark_gray><aqua><fund> GC"
+# /cc fund: fondo colectivo de tu ciudad
+fund:
+  no-city: "<prefix><dark_purple>No perteneces a ninguna ciudad."
+  # <city>, <fund>
+  balance: "<prefix><light_purple>Fondo de <aqua><city></aqua>: <aqua><fund> GC</aqua>. <dark_gray>Dona con /cc fund deposit \\<cantidad>"
+  # <balance> (tu saldo)
+  not-enough: "<prefix><dark_purple>No tienes suficiente: tu saldo es <light_purple><balance> GC</light_purple>."
+  # <city>, <amount>, <fund>, <balance>
+  deposited: "<prefix><light_purple>Donaste <aqua><amount> GC</aqua> al fondo de <aqua><city></aqua>. <dark_gray>Fondo: </dark_gray><aqua><fund> GC</aqua><dark_gray> · Tu saldo: </dark_gray><aqua><balance> GC"
+# /cc level: nivel de las ciudades (SYS-06)
+level:
+  not-citizen: "<prefix><dark_purple>No perteneces a ninguna ciudad. Usa <light_purple>/cc level \\<ciudad></light_purple> para ver otra."
+  # <city>, <level>, <max>
+  status: "<prefix><aqua><city></aqua><light_purple> está en el nivel <aqua><level></aqua> de <aqua><max></aqua>."
+  # <golem>
+  golem: "<dark_gray>  » <light_purple>Gólem: se puede mejorar hasta el nivel <aqua><golem></aqua>"
+  at-max: "<dark_gray>  » <light_purple>Ya está en el nivel máximo."
+  # <level>
+  no-cost: "<dark_gray>  » <dark_purple>El nivel <light_purple><level></light_purple> no tiene coste configurado: aún no se puede subir."
+  # <level>
+  next: "<dark_gray>  » <light_purple>Para subir al nivel <aqua><level></aqua>:"
+  # <golem> (al subir, el Gólem se podrá mejorar hasta este nivel)
+  unlocks-golem: "<dark_gray>    ★ <light_purple>Desbloquea el Gólem de nivel <aqua><golem></aqua>"
+  state-ok: "<dark_gray>    ✔ <light_purple>La ciudad está Activa"
+  # <state>
+  state-missing: "<dark_gray>    ✘ <dark_purple>La ciudad debe estar Activa (ahora: <light_purple><state></light_purple>)"
+  # <cost>, <fund>
+  cost-ok: "<dark_gray>    ✔ <light_purple>Coste <aqua><cost> GC</aqua> <dark_gray>(fondo: <fund> GC)"
+  cost-missing: "<dark_gray>    ✘ <dark_purple>Coste <light_purple><cost> GC</light_purple>: el fondo tiene <light_purple><fund> GC</light_purple>"
+  jp-none: "<dark_gray>    ✔ <light_purple>Sin requisito de JP"
+  # <qualifying> (cuántos cumplen), <required> (cuántos hacen falta), <min> (JP ganados en total), <active> (ciudadanos activos)
+  jp-ok: "<dark_gray>    ✔ <aqua><qualifying></aqua><light_purple> de <aqua><required></aqua> ciudadanos activos con <aqua><min> JP</aqua> ganados <dark_gray>(<active> activos)"
+  jp-missing: "<dark_gray>    ✘ <light_purple><qualifying></light_purple><dark_purple> de <light_purple><required></light_purple> ciudadanos activos con <light_purple><min> JP</light_purple> ganados <dark_gray>(<active> activos)"
+  can-level-up: "<dark_gray>  » <light_purple>¡Cumple todo! Súbela con <aqua>/cc level up</aqua>."
+  # <city>, <state>
+  not-active: "<prefix><dark_purple>No se puede subir de nivel: <light_purple><city></light_purple> está <light_purple><state></light_purple>."
+  in-progress: "<prefix><dark_purple>La ciudad ya está subiendo de nivel; espera un momento."
+  changed: "<prefix><dark_purple>La ciudad cambió mientras se comprobaban los requisitos. Inténtalo de nuevo."
+  error: "<prefix><dark_purple>No se pudo completar la operación. Revisa la consola."
+  # <city>, <level>, <player> (a los ciudadanos conectados)
+  leveled-up: "<prefix><light_purple>¡<aqua><player></aqua> subió <aqua><city></aqua> al nivel <aqua><level></aqua>!"
+  # <city>, <level>
+  set: "<prefix><light_purple>Nivel de <aqua><city></aqua> fijado en <aqua><level></aqua>."
+  # <max>
+  invalid-level: "<prefix><dark_purple>El nivel debe ser un número entre <light_purple>1</light_purple> y <light_purple><max></light_purple>."
+# GLICHTMINES (GM): moneda de la tienda web, aparte de los GLICHTCOINS
+gm:
+  # <amount>
+  balance: "<prefix><light_purple>Tienes <aqua><amount> GM</aqua>."
+  # <player>, <amount>
+  balance-other: "<prefix><aqua><player></aqua><light_purple> tiene <aqua><amount> GM</aqua>."
+  # <player>
+  unknown-player: "<prefix><dark_purple>No se conoce al jugador '<light_purple><player></light_purple>'. Usa su UUID si aún no ha entrado al servidor."
+  console-only: "<prefix><dark_purple>Los GLICHTMINES solo se entregan o retiran desde la consola (tienda web)."
+  # <player>, <amount>, <balance>
+  given: "<prefix><light_purple>Se entregaron <aqua><amount> GM</aqua> a <aqua><player></aqua>. <dark_gray>Saldo: </dark_gray><aqua><balance> GM"
+  taken: "<prefix><light_purple>Se retiraron <aqua><amount> GM</aqua> a <aqua><player></aqua>. <dark_gray>Saldo: </dark_gray><aqua><balance> GM"
+  # <amount>, <balance> (al jugador, si está conectado)
+  received: "<prefix><light_purple>¡Recibiste <aqua><amount> GM</aqua>! Gracias por tu compra. <dark_gray>Saldo: </dark_gray><aqua><balance> GM"
 # JP (Job Points)
 jp:
-  # <amount>
-  balance: "<prefix><light_purple>Tienes <aqua><amount> JP</aqua>."
-  # <player>, <amount>
-  balance-other: "<prefix><aqua><player></aqua><light_purple> tiene <aqua><amount> JP</aqua>."
+  # <amount> (saldo), <total> (JP ganados en total)
+  balance: "<prefix><light_purple>Tienes <aqua><amount> JP</aqua>. <dark_gray>Ganados en total: </dark_gray><aqua><total> JP"
+  # <player>, <amount> (saldo), <total> (JP ganados en total)
+  balance-other: "<prefix><aqua><player></aqua><light_purple> tiene <aqua><amount> JP</aqua>. <dark_gray>Ganados en total: </dark_gray><aqua><total> JP"
   # <player>
   unknown-player: "<prefix><dark_purple>No se conoce al jugador '<light_purple><player></light_purple>' (debe haber entrado alguna vez al servidor)."
   # <min>
@@ -384,6 +493,37 @@ golems:
   # <city>, <count>
   moved: "<prefix><light_purple>Gólems de <aqua><city></aqua> recolocados alrededor de tu posición (<aqua><count></aqua>)."
   respawned: "<prefix><light_purple>Gólems de <aqua><city></aqua>: <aqua><count></aqua> repuestos y los vivos curados."
+
+# Habilidades (paso 9.2), /cc ability
+ability:
+  # <count>, <abilities>
+  list: "<prefix><light_purple>Habilidades disponibles (<aqua><count></aqua>): <aqua><abilities>"
+  # <ability>, <target> (la criatura a la que miras, o —)
+  cast: "<prefix><light_purple>Lanzada <aqua><ability></aqua> <dark_gray>(objetivo: <target>)"
+  # <ability>
+  unknown: "<prefix><dark_purple>No existe la habilidad '<light_purple><ability></light_purple>' o no está en abilities.yml. Usa <light_purple>/cc ability</light_purple> para verlas."
+  failed: "<prefix><dark_purple>No se pudo lanzar <light_purple><ability></light_purple>."
+
+# Infección (paso 11), /cc infection
+infection:
+  # <world>
+  world-off: "<prefix><dark_purple>No hay infección en el mundo <light_purple><world></light_purple> (worlds de infection.yml)."
+  in-city: "<prefix><light_purple>Estás dentro de una ciudad: aquí nunca aparecen infectados."
+  # <city>, <jp>, <group> (puntos de cada parte), <total>, <max>
+  threat: "<prefix><light_purple>Amenaza aquí: <aqua><total></aqua>/<aqua><max></aqua> <dark_gray>(ciudad <city> + JP <jp> + grupo <group>)"
+  # <normal>, <tier1>, <tier2>, <tier3> (%)
+  chances: "<dark_gray>  » <light_purple>Normal <aqua><normal>%</aqua>, Infectado <aqua><tier1>%</aqua>, Corrompido <aqua><tier2>%</aqua>, Plaga <aqua><tier3>%"
+  # <tier>, <mob>
+  spawned: "<prefix><light_purple>Infectado de tier <aqua><tier></aqua> creado: <aqua><mob>"
+  # <max>
+  invalid-tier: "<prefix><dark_purple>El tier debe ser un número de 1 a <light_purple><max></light_purple>."
+  # <mob>
+  invalid-mob: "<prefix><dark_purple>'<light_purple><mob></light_purple>' no está en la lista mobs de infection.yml."
+
+# Recompensas (SYS-07). En la barra de acción.
+reward:
+  # Al ganar JP por matar un infectado (rewards.yml): <amount>, <balance>
+  infection-jp: "<aqua>+<amount> JP</aqua> <dark_gray>· infectado · saldo</dark_gray> <aqua><balance> JP"
 
 # PvP (SYS-04)
 pvp:

@@ -1,0 +1,75 @@
+# Infección del mundo (paso 11): las apariciones naturales lejos de las ciudades pueden salir
+# infectadas, según una puntuación de amenaza. No se crean mobs: se transforman los que vanilla
+# ya iba a crear. Nunca hay infectados dentro de una ciudad.
+# Para probar y ajustar: /cc infection threat | spawn <tier> [mob].
+# Se recarga con /cc reload: si algo está mal, se avisa y se mantienen los valores anteriores.
+
+# Mundos (por nombre) y mobs que pueden salir infectados.
+worlds: [world]                                                   # PROVISIONAL
+mobs: [ZOMBIE, HUSK, DROWNED, SKELETON, STRAY, SPIDER, CREEPER]   # PROVISIONAL
+
+# Bloques: si no hay ningún jugador a esta distancia, el mob sale normal.
+player-radius: 64   # PROVISIONAL
+
+# Puntuación de amenaza: suma de tres partes. Cada lista son límites de menor a mayor:
+# cada límite que se alcanza suma 1 punto.
+threat:
+  # Distancia a la ciudad más cercana (bloques): <300 → 0, 300–1500 → 1, 1500–4000 → 2, más → 3.
+  # En un mundo sin ciudades cuenta como lo más lejos posible.
+  city-distance: [300, 1500, 4000]   # PROVISIONAL
+  # JP ganados en total por el jugador más cercano: <500 → 0, 500–2000 → 1, 2000–5000 → 2, más → 3.
+  jp-earned: [500, 2000, 5000]       # PROVISIONAL
+  # Jugadores juntos a menos de group-radius del más cercano (contándolo): 1 → 0, 2 → 1, 3 o más → 2.
+  group-radius: 32                   # PROVISIONAL
+  group-size: [2, 3]                 # PROVISIONAL
+
+# Probabilidades (%) de tier 1, 2 y 3 según la puntuación; el resto sale normal.
+# Cada clave es la puntuación desde la que se aplica (hasta la siguiente). Debe empezar en 0.
+chances:
+  0: [5, 0, 0]      # PROVISIONAL
+  2: [25, 5, 0]     # PROVISIONAL
+  4: [30, 15, 5]    # PROVISIONAL
+  6: [30, 25, 10]   # PROVISIONAL
+
+# Cada tier: health-bonus (% de vida extra) y effects (efecto de Minecraft: nivel, 1 = I).
+# Los efectos no muestran partículas: los infectados se ven como mobs normales.
+tiers:
+  1:   # Infectado
+    health-bonus: 25    # PROVISIONAL
+    effects:
+      speed: 1          # PROVISIONAL
+  2:   # Corrompido
+    health-bonus: 50    # PROVISIONAL
+    effects:
+      speed: 1          # PROVISIONAL
+      strength: 1       # PROVISIONAL
+  3:   # Plaga
+    health-bonus: 100   # PROVISIONAL
+    effects:
+      speed: 1          # PROVISIONAL
+      strength: 1       # PROVISIONAL
+      resistance: 1     # PROVISIONAL
+
+# Refuerzos (11.2): en su primer combate con un jugador, cada infectado tira una vez el dado y
+# puede llamar refuerzos del mismo tipo de mob. Los refuerzos nunca tiran (sin reacciones en cadena),
+# no se guardan con el chunk y desaparecen si se quedan sin objetivo. Tiempos en segundos.
+reinforcements:
+  # Por tier de quien llama: chance (%) y cuántos (entre min y max).
+  calls:
+    1: {chance: 20, min: 1, max: 1}   # PROVISIONAL
+    2: {chance: 35, min: 1, max: 2}   # PROVISIONAL
+    3: {chance: 50, min: 2, max: 3}   # PROVISIONAL
+  tier: 1                     # PROVISIONAL tier de los refuerzos (0 = mobs normales)
+  max-per-roll: 3             # PROVISIONAL tope de refuerzos por tirada
+  min-distance: 3             # PROVISIONAL bloques desde quien llama
+  max-distance: 8             # PROVISIONAL
+  height-range: 3             # PROVISIONAL bloques arriba y abajo en los que se busca suelo
+  spawn-attempts: 8           # PROVISIONAL posiciones al azar que se prueban por refuerzo
+  nearby-radius: 24           # PROVISIONAL bloques en los que se cuentan los infectados que ya hay
+  max-infected-nearby: 8      # PROVISIONAL con estos infectados cerca no llegan más
+  player-cooldown: 30         # PROVISIONAL segundos sin refuerzos contra el mismo jugador
+  lost-target-time: 10        # PROVISIONAL segundos sin objetivo tras los que un refuerzo desaparece
+  check-every: 2              # PROVISIONAL segundos entre revisiones (cambiarlo necesita reiniciar)
+  sound: "minecraft:entity.evoker.prepare_summon"   # PROVISIONAL sonido al llegar
+
+# Las recompensas por matar infectados (JP y drops) están en rewards.yml (SYS-07).

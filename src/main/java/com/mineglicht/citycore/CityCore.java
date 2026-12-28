@@ -4,6 +4,7 @@ import java.util.logging.Level;
 
 import org.bukkit.plugin.java.JavaPlugin;
 
+import com.mineglicht.citycore.ability.internal.AbilityModule;
 import com.mineglicht.citycore.cities.internal.CitiesModule;
 import com.mineglicht.citycore.citizenship.internal.CitizenshipModule;
 import com.mineglicht.citycore.core.admin.AuditLog;
@@ -11,6 +12,7 @@ import com.mineglicht.citycore.core.command.CcCommand;
 import com.mineglicht.citycore.core.command.CommandRegistry;
 import com.mineglicht.citycore.core.command.ReloadCommand;
 import com.mineglicht.citycore.core.config.ConfigManager;
+import com.mineglicht.citycore.core.config.ReloadRegistry;
 import com.mineglicht.citycore.core.deletion.CityDataRegistry;
 import com.mineglicht.citycore.core.message.MessageService;
 import com.mineglicht.citycore.core.module.ModuleManager;
@@ -20,10 +22,12 @@ import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
 import com.mineglicht.citycore.core.timer.PersistentTimerService;
 import com.mineglicht.citycore.economy.internal.EconomyModule;
+import com.mineglicht.citycore.infection.internal.InfectionModule;
 import com.mineglicht.citycore.integration.region.RegionModule;
 import com.mineglicht.citycore.integration.residence.ResidenceModule;
 import com.mineglicht.citycore.jp.internal.JpModule;
 import com.mineglicht.citycore.progression.internal.ProgressionModule;
+import com.mineglicht.citycore.reward.internal.RewardModule;
 import com.mineglicht.citycore.security.internal.SecurityModule;
 
 public final class CityCore extends JavaPlugin {
@@ -84,16 +88,24 @@ public final class CityCore extends JavaPlugin {
             // subcomandos en su onEnable con services.get(CommandRegistry.class).register(...).
             CommandRegistry commands = new CommandRegistry();
             services.register(CommandRegistry.class, commands);
-            commands.register(new ReloadCommand(config, audit, messages));
+            // Archivos de /cc reload: primero los mensajes (el resultado sale ya con los textos
+            // nuevos). Los módulos con archivo propio (economy.yml) se apuntan en su onLoad.
+            ReloadRegistry reloadable = new ReloadRegistry();
+            reloadable.register("messages.yml", messages::reload);
+            reloadable.register("config.yml", config::reload);
+            services.register(ReloadRegistry.class, reloadable);
+            commands.register(new ReloadCommand(reloadable, audit, messages));
             registerCommand(CcCommand.LABEL, "Comandos de CityCore", new CcCommand(commands, getLogger(), messages));
 
             // Eliminación de ciudades: cada módulo con datos de ciudad se apunta aquí en su onEnable.
             services.register(CityDataRegistry.class, new CityDataRegistry());
 
             //>>>> REGISTRA LOS MODULOS <<<<
-            // Stubs de Alpha: economía (SYS-05) y progresión (SYS-06).
-            moduleManager.registerModule(new EconomyModule(services, getLogger()));
-            moduleManager.registerModule(new ProgressionModule(services, getLogger()));
+            // Economía (SYS-05) y progresión (SYS-06, depende de economy y jp).
+            moduleManager.registerModule(new EconomyModule(services, getLogger(), this));
+            moduleManager.registerModule(new ProgressionModule(services, getLogger(), this));
+            // Sistema de habilidades (paso 9.2): las lanzan el Gólem y los infectados. Solo depende de core.
+            moduleManager.registerModule(new AbilityModule(services, getLogger(), this));
             // Región de cada ciudad con WorldGuard (si no está instalado, un adaptador de respaldo).
             moduleManager.registerModule(new RegionModule(services, getLogger(), getServer()));
             // Ciudades (SYS-01). Recibe el plugin (tareas repetidas: bordes con partículas),
@@ -113,6 +125,9 @@ public final class CityCore extends JavaPlugin {
             // Seguridad (SYS-04). Depende de cities, region y residence; registra SiegeService.
             moduleManager.registerModule(new SecurityModule(services, getLogger(), this,
                     getServer().getPluginManager()::callEvent));
+            // Infección del mundo (paso 11). Depende de cities y jp.
+            moduleManager.registerModule(new InfectionModule(services, getLogger(), this));
+            moduleManager.registerModule(new RewardModule(services, getLogger(), this));
             //         >>>>><<<<
 
             moduleManager.enableModules(); //INICIALIZAR LOS MODULOS REGISTRADOS

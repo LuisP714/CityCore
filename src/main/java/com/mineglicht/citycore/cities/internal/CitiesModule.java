@@ -42,6 +42,7 @@ import com.mineglicht.citycore.core.service.ServiceRegistry;
 import com.mineglicht.citycore.core.storage.AsyncSaver;
 import com.mineglicht.citycore.core.storage.DatabaseProvider;
 import com.mineglicht.citycore.core.storage.MigrationRunner;
+import com.mineglicht.citycore.economy.api.EconomyCosts;
 import com.mineglicht.citycore.economy.api.EconomyService;
 import com.mineglicht.citycore.integration.region.CityRegionAdapter;
 import com.mineglicht.citycore.integration.residence.CityResidences;
@@ -98,7 +99,6 @@ public class CitiesModule implements CityModule {
         initialWidth(config);
         initialLength(config);
         maxPerCommand(config);
-        pricePerBlock(config);
         outlineShowOnChange(config);
         outlineDuration(config);
         outlineSpacing(config);
@@ -155,7 +155,8 @@ public class CitiesModule implements CityModule {
 
         ExpansionService expansion = new ExpansionService(cities, territories,
                 services.get(CityLevelService.class), services.get(EconomyService.class),
-                services.get(CityRegionAdapter.class), () -> maxPerCommand(config), () -> pricePerBlock(config),
+                services.get(CityRegionAdapter.class), () -> maxPerCommand(config),
+                services.get(EconomyCosts.class)::expansionPricePerBlock,
                 events, logger);
 
         CityDeletionCoordinator deletion = new CityDeletionCoordinator(cities,
@@ -171,6 +172,7 @@ public class CitiesModule implements CityModule {
         commands.register(new CreateCityCommand(cities, territories, outline, audit, messages));
         commands.register(new DeleteCityCommand(cities, deletion, audit, messages));
         commands.register(new CityInfoCommand(cities, territories, deletion, services.get(CityLevelService.class),
+                services.get(EconomyService.class),
                 messages));
         commands.register(new CityListCommand(cities, deletion, messages));
         commands.register(new SetStateCommand(cities, audit, messages));
@@ -219,14 +221,6 @@ public class CitiesModule implements CityModule {
 
     private static int maxPerCommand(ConfigManager config) {
         return atLeast(config, "expansion.max-per-command", 1);
-    }
-
-    private static double pricePerBlock(ConfigManager config) {
-        double value = config.getDouble("expansion.price-per-block");
-        if (!(value >= 0) || Double.isInfinite(value)) { // !(>= 0) también rechaza NaN
-            throw new IllegalStateException("La clave 'expansion.price-per-block' de config.yml debe ser 0 o más.");
-        }
-        return value;
     }
 
     private static boolean outlineShowOnChange(ConfigManager config) {

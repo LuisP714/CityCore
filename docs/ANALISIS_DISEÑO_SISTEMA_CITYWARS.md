@@ -770,7 +770,7 @@ SYS-04 será responsable de gestionar el comportamiento de las defensas y los co
 | :---: | :---: | ----- |
 | **F01** | Gólem protector principal | *Administrar el Gólem principal que representa las defensas de cada ciudad.* |
 | **F02** | Gólems secundarios | *Administrar los guardianes adicionales vinculados al Gólem principal.* |
-| **F03** | Habilidades defensivas | *Gestionar las habilidades disponibles para los Gólems según el nivel de ciudad.* |
+| **F03** | Habilidades defensivas | *Gestionar el catálogo de habilidades que cada ciudad compra para su Gólem según el nivel del Gólem.* |
 | **F04** | Detección de ataques | *Detectar el primer ataque de un jugador no ciudadano contra cualquier Gólem protector.* |
 | **F05** | Temporizador de ataque | *Controlar el tiempo disponible para que los atacantes destruyan al Gólem principal.* |
 | **F06** | Vulnerabilidad | *Activar temporalmente la vulnerabilidad de la ciudad cuando muera su Gólem principal.* |
@@ -810,15 +810,61 @@ Los ciudadanos no podrán atacar a los Golems protectores de su propia ciudad, s
 
 ## **4\. HABILIDADES DEFENSIVAS**
 
-Los Gólems podrán disponer de habilidades especiales, cuya disponibilidad dependerá del nivel de la ciudad.
+*(Actualizado en la Fase 2.)* Cada ciudad **personaliza** su Gólem: compra las habilidades que quiere de un catálogo que se va ampliando con el nivel del Gólem.
 
-Se establece la siguiente separación:
+### **4.1. Cómo funcionan**
 
-* El código del plugin implementará las habilidades disponibles.  
-* Los archivos YAML determinarán qué habilidades tendrá cada Gólem según el nivel de su ciudad.  
-* La configuración permitirá ajustar la asignación de habilidades sin modificar el código.
+* **Nivel 1 del Gólem:** sin habilidades especiales. Solo tiene lo que trae el Gólem normal del juego.  
+* **Desde el nivel 2**, cada nivel del Gólem hace dos cosas:  
+  * **Desbloquea habilidades nuevas** en el catálogo, que se suman a las de los niveles anteriores.  
+  * **Da más espacios** para habilidades: el número máximo que puede tener el Gólem a la vez.  
+* Las habilidades se **compran** con el fondo colectivo de la ciudad. Cada habilidad tiene su propio precio.  
+* **Cualquier ciudadano** puede comprarlas, igual que al subir de nivel la ciudad.  
+* No se pueden comprar durante un asedio, la vulnerabilidad ni la recuperación.  
+* **La compra es permanente:** cada habilidad comprada ocupa un espacio para siempre. Por ahora no se pueden cambiar; más adelante se verá si se permite.  
+* Como hay más habilidades en el catálogo que espacios, cada ciudad elige cuáles quiere y su Gólem es distinto al de las demás.
 
-El catálogo de habilidades queda pendiente. No se definirán todavía habilidades definitivas, cantidades ni efectos concretos.
+### **4.2. Espacios por nivel del Gólem (valores provisionales)**
+
+| Nivel del Gólem | Espacios para habilidades |
+| ----- | ----- |
+| 1 | 0 (solo lo normal del juego) |
+| 2 | 2 |
+| 3 | 4 |
+
+Los espacios se ajustan en la configuración. Para niveles futuros se decidirá en pruebas si suben de 2 en 2 o se duplican.
+
+### **4.3. Reglas de todas las habilidades**
+
+* Solo se activan durante un asedio.  
+* El Gólem las usa solo, según lo que pasa en el combate: cuando le golpean, cuando le queda poca vida o cada cierto tiempo.  
+* Cada una tiene su tiempo de espera entre usos.  
+* Avisan con un sonido o partículas un instante antes, para que el atacante pueda reaccionar.  
+* Efectos breves: nada de muertes instantáneas ni de dejar a alguien inmóvil mucho tiempo.  
+* Las que ponen bloques (como el muro) los quitan solas al terminar y no rompen nada.
+
+### **4.4. Catálogo de habilidades (en definición)**
+
+El catálogo es más amplio que lo que llegue a usarse: no todas acabarán en el juego. Las que funcionen bien en el Gólem servirán también para futuras modalidades de juego con habilidades, como un SkyWars competitivo; por eso se piensan para que puedan usarlas tanto el Gólem como un jugador.
+
+| Habilidad | Qué hace |
+| ----- | ----- |
+| Lentitud | Ralentiza al atacante que lo golpea |
+| Empuje en área | Aparta a los atacantes que lo rodean |
+| Invocación | Llama ayudantes temporales |
+| Señuelos | Copias frágiles y temporales del Gólem; matarlas no cuenta para el asedio |
+| Desviar proyectiles | Evita que lo maten desde lejos sin riesgo |
+| Muro | Levanta un muro temporal de bloques que corta el paso a los atacantes |
+| Humo | Crea una nube que deja ciegos a quienes están dentro |
+| Destello | Ciega un instante a los atacantes que lo están mirando |
+| Onda sísmica | Una línea en el suelo que lanza o ralentiza a quien la pisa |
+| Revelar | Marca a los atacantes cercanos para que se vean a través de las paredes |
+| Zona de fuego | Una línea de fuego temporal en el suelo |
+| Curación | Cura a los Gólems secundarios |
+| Torreta | Una torreta temporal que dispara a los atacantes |
+| Atracción | Tira de un atacante lejano hacia el Gólem |
+
+Queda por decidir qué habilidades entran en la primera tanda, en qué nivel se desbloquea cada una y su precio. Se propone que el nivel 2 ya desbloquee 4 o 5 para elegir 2, para que la personalización empiece desde el primer nivel con habilidades.
 
 ## **5\. MECÁNICA DE ATAQUES Y ASEDIOS**
 
@@ -964,14 +1010,14 @@ El cooldown se aplicará siempre que termine un asedio, independientemente del r
 | **SYS-02 — Ciudadanía** | *Permite comprobar si un jugador pertenece a la ciudad atacada. SYS-04 no administra relaciones de ciudadanía.* |
 | **SYS-03 — JP** | *No administra JP ni sus requisitos. SYS-04 no debe duplicar sus validaciones o reglas.* |
 | **Residence** | *Proporciona la protección territorial externa que SYS-04 debe desactivar y restaurar durante los asedios.* |
-| **Sistema de recompensas** | *Administra las recompensas correspondientes a victorias, derrotas y resultados del asedio. Su ubicación en el índice todavía debe definirse.* |
+| **SYS-07 — Recompensas** | *Administra las recompensas correspondientes a victorias, derrotas y resultados del asedio.* |
 
 ## **12\. DECISIONES PENDIENTES**
 
 Estos puntos todavía no deben considerarse definitivos ni implementarse como reglas cerradas:
 
-1. Catálogo de habilidades de los Gólems.  
-2. Asignación de habilidades por nivel de ciudad.  
+1. Primera tanda del catálogo de habilidades, nivel del Gólem en que se desbloquea cada una y su precio (ver §4.4).  
+2. Espacios para habilidades en niveles del Gólem por encima del 3.  
 3. Duración definitiva del temporizador de ataque.  
 4. Duración definitiva de vulnerabilidad.  
 5. Duración definitiva del cooldown.  
@@ -979,5 +1025,280 @@ Estos puntos todavía no deben considerarse definitivos ni implementarse como re
 7. Comportamiento ante reinicios o interrupciones del servidor durante un asedio.  
 8. Detalles técnicos de la integración con Residence.
 
-Las recompensas quedan fuera del alcance de SYS-04 y serán responsabilidad del futuro sistema de recompensas.
+Las recompensas quedan fuera del alcance de SYS-04 y son responsabilidad de SYS-07 — Recompensas.
 
+
+# 
+
+# **SYS-05 — ECONOMÍA**
+
+**Proyecto:** CITYCORE  
+**Versión:** 0.1  
+**Estado:** Implementado en la Fase 2, salvo la venta y compra al Estado (en prueba). Los valores son provisionales y se ajustan en pruebas.
+
+## **1\. OBJETIVO**
+
+Dar al servidor una economía con dinero **limitado**, en la que el dinero no aparece de la nada: solo cambia de manos entre los jugadores, las ciudades y el Estado.
+
+Así el dinero conserva su valor con el tiempo y lo que se compra con él (expansiones, niveles de ciudad, mejoras del Gólem) sigue costando esfuerzo.
+
+## **2\. LAS DOS MONEDAS**
+
+| Moneda | Para qué sirve | Cómo se consigue |
+| ----- | ----- | ----- |
+| **GLICHTCOINS (GC)** | La moneda del juego: comercio, tiendas, alquileres, expansiones y niveles de ciudad | Jugando: comerciando, vendiendo, trabajando para otros |
+| **GLICHTMINES (GM)** | Moneda de la tienda web | Solo comprándola en la tienda web |
+
+**Las dos monedas nunca se cambian entre sí.** Si se pudiera, el dinero real compraría ventajas dentro del juego, y las normas de Minecraft no lo permiten. El uso de los GLICHTMINES dentro del juego se definirá más adelante.
+
+## **3\. EL TESORO DEL ESTADO**
+
+* El Estado tiene un **tesoro** con el que empieza el servidor (1 000 000 GC).  
+* **Solo entra dinero nuevo cuando llega un jugador nuevo:** la primera vez que alguien entra, el tesoro recibe 20 000 GC más y ese jugador recibe 500 GC del tesoro para empezar.  
+* Todo lo que se paga "al servidor" va al tesoro (por ejemplo, lo que una ciudad paga por expandirse), y todo lo que el servidor paga sale del tesoro.  
+* Si el tesoro se queda sin dinero, el Estado no puede pagar más hasta que vuelva a entrar dinero.  
+* **El dinero siempre cuadra:** tesoro + dinero de los jugadores + fondos de las ciudades = todo el dinero que existe. Los administradores pueden comprobarlo en cualquier momento.
+
+## **4\. EL DINERO DE LOS JUGADORES**
+
+* Cada jugador tiene su saldo de GLICHTCOINS y puede consultarlo con un comando.  
+* Los jugadores se pagan entre ellos y usan tiendas y alquileres de otros plugins del servidor (pagos entre jugadores, tiendas de cofres, alquiler de casas): todos usan los mismos GLICHTCOINS.  
+* Los GLICHTCOINS no tienen decimales. Si otro plugin cobra con decimales, se redondea hacia arriba; si paga con decimales, hacia abajo. La diferencia queda en el tesoro.  
+* Los administradores no pueden crear dinero: solo pueden dar premios **desde el tesoro** o quitar dinero como sanción **hacia el tesoro**. Todo queda registrado.
+
+## **5\. EL FONDO COLECTIVO DE LA CIUDAD**
+
+* Cada ciudad tiene un **fondo** con el dinero de todos. Empieza en 0.  
+* **Cómo se llena:** los ciudadanos donan de su propio saldo (solo a su ciudad) y el Estado puede dar dinero a una ciudad desde el tesoro.  
+* **Para qué sirve:** pagar lo que es de toda la ciudad, como expandir el territorio y subir de nivel (SYS-06) y, más adelante, mejorar el Gólem y comprar sus habilidades. Ese dinero va al tesoro.  
+* El fondo de cualquier ciudad es público: se ve en la información de la ciudad.  
+* **Si una ciudad se elimina, su fondo vuelve al tesoro:** el dinero no se pierde.
+
+## **6\. QUÉ CUESTA CADA COSA (VALORES PROVISIONALES)**
+
+| Qué | Coste | Lo paga |
+| ----- | ----- | ----- |
+| Expandir el territorio | Bloques que avanza × largo del lado × precio por bloque (8 GC en nivel 1, 7 en nivel 2, 6 en nivel 3) | El fondo de la ciudad |
+| Subir la ciudad al nivel 2 / 3 | 27 000 / 80 000 GC | El fondo de la ciudad |
+| Mejorar el Gólem al nivel 2 / 3 | 13 500 / 40 000 GC | El fondo de la ciudad |
+| Cada habilidad del Gólem | Precio propio de cada habilidad (por definir) | El fondo de la ciudad |
+
+**Ejemplo:** expandir 10 bloques un lado de 50 bloques en una ciudad de nivel 1 cuesta 10 × 50 × 8 = 4 000 GC.
+
+## **7\. VENTA Y COMPRA AL ESTADO (EN PRUEBA)**
+
+La idea es que los jugadores puedan vender al Estado lo que producen (cultivos, madera, lana, comida, pociones…) y comprarle lo que necesitan. Se está probando con **tiendas de cofres del servidor**: lo que el Estado paga sale del tesoro y lo que cobra entra en él, así que el dinero sigue cuadrando.
+
+Queda por decidir si hace falta algo más, como un impuesto de cada venta para el fondo de la ciudad del vendedor o un límite diario de ventas.
+
+## **8\. LOS GLICHTMINES**
+
+* Solo se consiguen comprándolos en la tienda web. Nadie dentro del juego puede crearlos, ni siquiera un administrador.  
+* Se entregan aunque el jugador no esté conectado, e incluso antes de que entre por primera vez.  
+* Cada jugador puede ver su saldo con un comando.  
+* No forman parte del tesoro ni del dinero del juego.
+
+## **9\. DEPENDENCIAS E INTERACCIONES**
+
+| SISTEMA | RELACIÓN CON SYS-05 |
+| ----- | ----- |
+| **SYS-01 — Ciudades** | *Pide a la economía que cobre la expansión del fondo de la ciudad. Si no alcanza, la expansión no se hace.* |
+| **SYS-02 — Ciudadanía** | *Solo los ciudadanos pueden donar al fondo de su ciudad.* |
+| **SYS-06 — Progresión** | *Pide a la economía que cobre el coste de cada nivel del fondo de la ciudad.* |
+| **SYS-04 — Seguridad** | *Pedirá a la economía que cobre las mejoras del Gólem.* |
+| **Otros plugins** | *Tiendas, pagos entre jugadores y alquileres de casas usan los GLICHTCOINS.* |
+
+## **10\. DECISIONES PENDIENTES**
+
+1. Valores definitivos del tesoro, el saldo inicial y los costes (se ajustan en pruebas).  
+2. Si la venta y compra al Estado se hacen con tiendas de cofres o con un sistema propio, y si llevan impuesto para la ciudad o límite diario.  
+3. Confirmar que un jugador gana unos 3 000 GC por hora jugando normal.  
+4. Uso de los GLICHTMINES dentro del juego.
+
+# 
+
+# **SYS-06 — PROGRESIÓN DE CIUDAD**
+
+**Proyecto:** CITYCORE  
+**Versión:** 0.1  
+**Estado:** Reglas decididas para la Fase 2 (los valores son provisionales y se ajustan en pruebas)
+
+## **1\. OBJETIVO**
+
+Permitir que las ciudades crezcan de nivel gracias al esfuerzo de sus ciudadanos, de forma que cada nivel desbloquee mejoras para toda la ciudad.
+
+Subir de nivel debe reflejar dos cosas a la vez: que la ciudad ha reunido riqueza en su fondo colectivo y que sus ciudadanos activos han progresado de verdad (han ganado JP).
+
+Esta sección sustituye lo descrito en SYS-01 §7: la ciudad no sube de nivel sola ni por misiones; la suben sus propios ciudadanos cuando cumplen los requisitos.
+
+## **2\. CÓMO SE SUBE DE NIVEL**
+
+* Todas las ciudades empiezan en el nivel 1.  
+* Cualquier ciudadano puede subir de nivel **su propia** ciudad cuando cumple los requisitos. Más adelante se hará desde el bloque de menú de la ciudad; mientras tanto, con un comando.  
+* El sistema comprueba los requisitos, cobra el coste del fondo colectivo y sube el nivel. Los ciudadanos conectados reciben un aviso.  
+* Si falta algo, el jugador ve qué requisito no se cumple y cuánto le falta.
+
+## **3\. REQUISITOS PARA SUBIR**
+
+### **3.1. Estado de la ciudad**
+
+La ciudad debe estar **Activa**. No se puede subir de nivel mientras está En guerra, En recuperación, Inactiva o Bloqueada, ni mientras se está eliminando.
+
+### **3.2. Coste**
+
+Cada nivel tiene un coste en GLICHTCOINS que se paga con el **fondo colectivo** de la ciudad (SYS-05), no con el dinero de un solo jugador. Los ciudadanos llenan el fondo donando.
+
+### **3.3. Requisito de JP**
+
+Un porcentaje mínimo de los ciudadanos debe tener al menos cierta cantidad de JP. Por ejemplo: para subir a un nivel, el 25 % de los ciudadanos con 500 JP o más.
+
+* **Se miden los JP ganados en total**, no los que el jugador tiene ahora. Gastar JP en minar o fabricar no frena a la ciudad, así que nadie tiene que dejar de usarlos para ayudar a subir.  
+* **Solo cuentan los ciudadanos activos:** los que se han conectado en los últimos días (14 días, valor provisional). Quien está conectado siempre cuenta como activo.  
+* **El número necesario se redondea hacia arriba:** el 35 % de 3 ciudadanos son 2.  
+* **Siempre hace falta al menos 1 ciudadano** que cumpla, aunque el porcentaje redondeado diera 0.
+
+**Por qué solo los activos:** si contaran todos, los jugadores que dejaron de jugar frenarían a la ciudad para siempre: seguirían contando en el total, pero nunca ganarían JP, y un jugador no puede echar a otro de la ciudad.
+
+**Ejemplo:** una ciudad tiene 20 ciudadanos y 8 de ellos dejaron de jugar hace semanas. El nivel siguiente pide el 35 % de los ciudadanos con 4000 JP.
+
+| Si se contaran | Total | 35 % | Ciudadanos con 4000 JP necesarios |
+| ----- | ----- | ----- | ----- |
+| Todos | 20 | 7 | 7 |
+| **Solo los activos (la regla)** | **12** | **4,2 → 5** | **5** |
+
+**Por qué el mínimo de 1:** si en una ciudad casi nadie se conecta, el porcentaje redondeado podría dar 0, y la ciudad subiría sin que nadie cumpliera nada.
+
+## **4\. QUÉ DESBLOQUEA CADA NIVEL**
+
+* **Territorio más grande:** sube el tamaño máximo al que se puede expandir la ciudad.  
+* **Expansión más barata:** baja el precio por bloque de la expansión.  
+* **Gólem más fuerte:** sube el nivel máximo al que se puede mejorar el Gólem de la ciudad (SYS-04). El Gólem se mejora aparte, pagando con el fondo, y nunca supera el nivel de la ciudad.
+
+## **5\. VALORES PROVISIONALES (FASE 2)**
+
+| Nivel | Coste (fondo) | Requisito de JP | Territorio máximo | Precio por bloque | Gólem máximo |
+| ----- | ----- | ----- | ----- | ----- | ----- |
+| 1 | — (inicial) | — | 100 × 100 | 8 | 1 |
+| 2 | 27 000 | 25 % con 500 JP | 150 × 150 | 7 | 2 |
+| 3 | 80 000 | 30 % con 1500 JP | 200 × 200 | 6 | 3 |
+
+## **6\. DEPENDENCIAS E INTERACCIONES**
+
+| SISTEMA | RELACIÓN CON SYS-06 |
+| ----- | ----- |
+| **SYS-01 — Ciudades** | *Proporciona el estado de la ciudad. Aplica los desbloqueos de territorio y precio por bloque según el nivel.* |
+| **SYS-02 — Ciudadanía** | *Indica quiénes son los ciudadanos de cada ciudad.* |
+| **SYS-03 — JP** | *Proporciona los JP ganados en total de cada jugador.* |
+| **SYS-04 — Seguridad** | *Limita el nivel del Gólem al nivel de la ciudad.* |
+| **SYS-05 — Economía** | *Cobra el coste de cada nivel del fondo colectivo.* |
+
+## **7\. DECISIONES PENDIENTES**
+
+1. Valores definitivos de costes, requisitos de JP, días de inactividad y desbloqueos (se ajustan en pruebas).  
+2. Número de niveles más allá del 3.  
+3. Misiones o recompensas por nivel: corresponden a SYS-07 — Recompensas; fuera de esta fase.
+
+# 
+
+# **SYS-07 — RECOMPENSAS**
+
+**Proyecto:** CITYCORE  
+**Versión:** 0.1  
+**Estado:** Reglas decididas para la Fase 2 (los valores son provisionales y se ajustan en pruebas)
+
+## **1\. OBJETIVO**
+
+Tener un solo lugar que decida qué se gana por cada logro del juego, para que las recompensas se puedan revisar y equilibrar juntas, sin buscarlas repartidas por cada sistema.
+
+Este es el "sistema de recompensas" que se mencionaba como futuro en SYS-04 §11 y §12. Las misiones y recompensas que SYS-01 §7 y la regla R16 de SYS-03 atribuían a SYS-06 pasan también a SYS-07 (SYS-06 quedó solo para la progresión de ciudad).
+
+## **2\. CÓMO FUNCIONA**
+
+* Los demás sistemas solo dicen **qué pasó** (por ejemplo, "este monstruo era un infectado de tier 3"). No deciden qué se gana.  
+* SYS-07 decide la recompensa y se la pide al sistema que la administra: los JP a SYS-03 (que aplica su antiexploit) y, más adelante, el dinero a SYS-05.  
+* Todos los valores están en un mismo archivo de configuración y se pueden cambiar sin reiniciar el servidor.
+
+## **3\. QUÉ CUBRE EN LA FASE 2: MATAR INFECTADOS**
+
+| Qué se mata | JP | Objetos extra |
+| ----- | ----- | ----- |
+| Infectado (tier 1) | 1 | A veces pepitas de hierro |
+| Corrompido (tier 2) | 1 o 2 | A veces lingotes de hierro u oro |
+| Plaga (tier 3) | 2 | A veces lingotes de oro o un diamante |
+| Refuerzo | 0 o 1 | Nunca |
+
+* Solo cuenta si lo mata un jugador, y nunca en modo creativo.  
+* Estos JP **sustituyen** a los JP normales por matar un monstruo (nunca se ganan los dos) y respetan su mismo tiempo de espera, para que no se pueda abusar.  
+* Los objetos extra se sueltan además de lo normal. Cuando existan los objetos personalizados del servidor, también podrán darse como recompensa.  
+* Los refuerzos no sueltan objetos extra, para que no se aprovechen en granjas.
+
+## **4\. DEPENDENCIAS E INTERACCIONES**
+
+| SISTEMA | RELACIÓN CON SYS-07 |
+| ----- | ----- |
+| **SYS-03 — JP** | *Suma los JP que pide SYS-07, con su antiexploit. Deja de dar el JP normal por los infectados.* |
+| **Infección del mundo** | *Indica si un monstruo es infectado (y de qué tier) o refuerzo. No reparte recompensas.* |
+| **SYS-04 — Seguridad** | *Más adelante: avisará de las victorias y derrotas de asedio para que SYS-07 dé sus recompensas.* |
+| **SYS-05 — Economía** | *Más adelante: pagará las recompensas en GLICHTCOINS desde el tesoro.* |
+
+## **5\. DECISIONES PENDIENTES**
+
+1. Valores definitivos de JP y objetos por infectado (se ajustan en pruebas).  
+2. Recompensas por victorias, derrotas y saqueos de asedio (SYS-04).  
+3. Misiones y objetivos que otorgan JP (R16).  
+4. Recompensas por nivel de ciudad.  
+5. Recompensas con objetos personalizados del servidor (cuando existan).
+
+# 
+
+# **INFECCIÓN DEL MUNDO**
+
+**Proyecto:** CITYCORE  
+**Versión:** 0.1  
+**Estado:** Reglas decididas para la Fase 2 (los valores son provisionales y se ajustan en pruebas)
+
+## **1\. OBJETIVO**
+
+Que explorar lejos de las ciudades sea peligroso y emocionante, sin que el servidor vaya más lento.
+
+## **2\. CÓMO APARECEN LOS INFECTADOS**
+
+* No aparecen monstruos de más: algunos de los monstruos que aparecen de forma normal salen **infectados**. Nunca hay más monstruos que en un servidor normal.  
+* Se ven igual que los normales, pero son más fuertes.  
+* Dentro de las ciudades nunca aparecen infectados.  
+* La probabilidad de que un monstruo salga infectado, y de qué tan fuerte, depende de tres cosas:  
+  * **Qué tan lejos estás de una ciudad:** cuanto más lejos de la civilización, más peligro.  
+  * **Qué tan fuerte eres:** según los JP que has ganado en total.  
+  * **Cuántos vais juntos:** un grupo atrae infectados más fuertes.
+
+## **3\. TIERS DE INFECTADOS**
+
+| Tier | Nombre | Qué cambia |
+| ----- | ----- | ----- |
+| 1 | Infectado | Un poco más de vida y más rápido |
+| 2 | Corrompido | Más vida, más rápido y golpea más fuerte |
+| 3 | Plaga | El doble de vida, más rápido, golpea más fuerte y resiste más |
+
+## **4\. REFUERZOS**
+
+* La primera vez que un infectado entra en combate con un jugador, puede **llamar refuerzos**. Cuanto más alto su tier, más probable y más refuerzos.  
+* Solo lo intenta una vez, y los refuerzos no llaman a más refuerzos.  
+* Hay límites para que no se acumulen demasiados en una zona.  
+* Los refuerzos nunca aparecen dentro de una ciudad y desaparecen si se quedan sin nadie a quien atacar.
+
+## **5\. RECOMPENSAS**
+
+Las decide SYS-07 — Recompensas (SYS-07 §3); la infección solo indica qué monstruo era.
+
+* Matar un infectado da algunos JP (como mucho 2); un refuerzo, como mucho 1.  
+* Los infectados pueden soltar **objetos especiales** además de lo normal, según su tier. Los refuerzos no sueltan objetos especiales, para que no se puedan aprovechar en granjas.
+
+## **6\. HABILIDADES**
+
+Más adelante, los infectados más fuertes podrán usar algunas de las habilidades del catálogo de los Gólems (SYS-04 §4.4).
+
+## **7\. DECISIONES PENDIENTES**
+
+1. Valores definitivos de tiers, probabilidades, refuerzos, JP y objetos especiales (se ajustan en pruebas).  
+2. Qué habilidades usa cada tier.  
+3. Si la armadura del jugador cuenta para su fuerza.

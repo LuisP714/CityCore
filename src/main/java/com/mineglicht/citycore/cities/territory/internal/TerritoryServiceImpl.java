@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -83,6 +84,17 @@ public class TerritoryServiceImpl implements TerritoryService, AsyncSaver.SavePa
             }
         }
         return Optional.empty();
+    }
+
+    @Override
+    public OptionalDouble distanceToNearestCity(String world, double x, double z) {
+        double best = Double.MAX_VALUE;
+        for (Territory territory : territories.values()) {
+            if (territory.world().equals(world)) {
+                best = Math.min(best, territory.distanceTo(x, z));
+            }
+        }
+        return best == Double.MAX_VALUE ? OptionalDouble.empty() : OptionalDouble.of(best);
     }
 
     // ---------- Dentro del módulo ----------

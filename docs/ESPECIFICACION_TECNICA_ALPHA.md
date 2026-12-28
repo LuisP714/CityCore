@@ -39,7 +39,7 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 - Comandos (`core/command`):
   - `/cc` es un `BasicCommand` de Paper registrado desde el código (no va en `plugin.yml`). Busca el subcomando en `CommandRegistry`, comprueba su permiso y lo ejecuta; un error dentro de un subcomando se registra en la consola y el jugador recibe un aviso.
   - Cada módulo registra sus `SubCommand` en su `onEnable` (nombre en minúsculas y sin espacios, único; `help` está reservado). `/cc` y `/cc help` listan solo los subcomandos que el jugador puede usar; el autocompletado también los filtra.
-  - `/cc reload` (`citycore.admin.reload`) recarga `config.yml` y `messages.yml`, cada uno por separado; si un archivo tiene un error, se mantiene su versión anterior. Por eso los módulos leen los valores de `ConfigManager` cuando los usan, sin copiarlos al arrancar.
+  - `/cc reload` (`citycore.admin.reload`) recarga los archivos apuntados en `ReloadRegistry` (en el `ServiceRegistry`), cada uno por separado y en orden: `messages.yml`, `config.yml` y los de los módulos (`economy.yml`, desde el paso 6.1, que el módulo apunta en su `onLoad`). Si un archivo tiene un error, se mantiene su versión anterior. Por eso los módulos leen los valores cuando los usan (o los vuelven a leer al recargar), sin copiarlos una sola vez al arrancar. `ConfigManager` sirve para cualquier archivo YAML: una instancia por archivo, y sus errores dicen el nombre del archivo.
 - Mensajes (`core/message/MessageService`, en el `ServiceRegistry`):
   - Ningún texto que ve el jugador está en el código: todos están en `messages.yml`, en formato MiniMessage (incluido en Paper: colores con nombre o hexadecimales, estilos, degradados, texto al pasar el ratón). Los mensajes de la consola (logs y auditoría) sí van en el código: son para el administrador del servidor.
   - Cada mensaje tiene una clave (`expand.success`) y valores con nombre (`<city>`, `<cost>`). Los valores se insertan sin interpretar: un nombre de ciudad con etiquetas no puede colar formato. `<prefix>` se sustituye por la clave `prefix` en cualquier mensaje.
@@ -60,8 +60,11 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 | cities (SYS-01) | Ciudades, estados, capacidad, territorio, expansión | core, economy, progression, region |
 | citizenship (SYS-02) | Ciudadanía, GUI de selección, fase inicial | core, cities, jp, region (miembros de la región, paso 4.5) |
 | security (SYS-04) | Gólems, asedios, vulnerabilidad, recuperación | core, cities, region, residence |
-| economy (SYS-05) | Fondo colectivo | stub en Alpha |
-| progression (SYS-06) | Nivel de ciudad | stub en Alpha |
+| economy (SYS-05) | Costes (`economy.yml`), saldos de los jugadores, tesoro y fondo colectivo de las ciudades | core |
+| progression (SYS-06) | Nivel de ciudad y subida de nivel (paso 7.1) | core, economy, jp |
+| ability | Sistema de habilidades (paso 9.2): enfriamiento, aviso previo, efecto, bloques y entidades temporales | core |
+| infection | Infección del mundo (paso 11): apariciones naturales infectadas según la amenaza | core, cities, jp |
+| reward (SYS-07) | Recompensas (`rewards.yml`): qué se gana por cada logro; por ahora, matar infectados | core, jp, infection |
 | integration/region | CityRegionAdapter: región de cada ciudad (WorldGuard) | core |
 | integration/residence | CityResidences: regiones de Residence de los jugadores dentro de las ciudades | core, cities |
 
@@ -100,7 +103,7 @@ Reglas de los cambios de estado:
 - Una ciudad sin territorio (creada en pruebas antes del paso 2.4) se avisa en la consola al arrancar: hay que eliminarla y volver a crearla.
 - `/cc expand <n>`: solo un ciudadano dentro de su territorio y con la ciudad Activa. La dirección es la cardinal más cercana al yaw del jugador (se ignora el pitch); ese lado avanza `n` bloques. Yaw 0 = sur, 90 = oeste, 180 = norte, 270 = este; cada dirección cubre 45° a cada lado y en el límite exacto gana la siguiente en sentido horario (45° → oeste).
 - Validaciones, en orden: `n` entero entre 1 y `expansion.max-per-command`; ancho y largo no superan el máximo del nivel; sin intersección con otro territorio (más `territory.min-distance`); sin cortar una región de Residence; cobro a economy; ampliar la región de WorldGuard. Si la región falla, se revierte el territorio y se devuelve el cobro. El territorio nuevo solo se guarda cuando la región confirma, así que "revertir" es no aplicarlo. Si falla una validación o el cobro, no se cobra nada ni cambia nada. Antes de validar se comprueba que la ciudad existe, está Activa, no está en eliminación y tiene territorio.
-- Coste: se cobra la superficie plana nueva, `n × largo del lado que avanza × expansion.price-per-block`. Ejemplo: avanzar 10 bloques un lado de 1000 bloques son 10 000 bloques nuevos; a 8 GLICHTCOINS por bloque, 80 000 GLICHTCOINS. La economía usa enteros: si `price-per-block` tiene decimales, el total se redondea hacia arriba (nunca se cobra de menos). Se cobra del fondo colectivo de la ciudad, no del jugador.
+- Coste: se cobra la superficie plana nueva, `n × largo del lado que avanza × precio por bloque`. El precio depende del nivel de la ciudad: `costs.expansion-price-per-block` de `economy.yml`, que se pide a `EconomyCosts` (desde el paso 6.1; antes era la clave única `expansion.price-per-block` de `config.yml`). Ejemplo: avanzar 10 bloques un lado de 1000 bloques son 10 000 bloques nuevos; a 8 GLICHTCOINS por bloque, 80 000 GLICHTCOINS. La economía usa enteros: si el precio tiene decimales, el total se redondea hacia arriba (nunca se cobra de menos). Se cobra del fondo colectivo de la ciudad, no del jugador.
 - Las expansiones de una misma ciudad se procesan de una en una. No hace falta una cola: todo el proceso (validar, cobrar, región) ocurre seguido en el hilo principal, así que dos expansiones nunca se mezclan. Si el cobro pasara a ser asíncrono, habría que añadir una cola por ciudad.
 - Al terminar una expansión se lanza el evento `TerritoryExpanded` (ciudad, territorio anterior y nuevo, dirección, bloques) y queda en el registro de auditoría (`city.expand`).
 - Nivel inicial 1. La tabla de tamaño máximo por nivel vive en la config de SYS-01.
@@ -197,6 +200,12 @@ Reglas de los cambios de estado:
 - La API (`JpService`) es para jugadores con el saldo cargado (todo jugador conectado lo está); con uno no cargado lanza `IllegalStateException`.
 - Comandos: `/cc jp` muestra tu saldo (`citycore.jp`, todos). Con `citycore.admin.jp`: `/cc jp <jugador>` y `/cc jp give|take|set <jugador> <cantidad>` (`take` no baja de 0), quedan en la auditoría. Funcionan con jugadores desconectados que hayan entrado alguna vez: su saldo se lee en el hilo de la base de datos y la operación se hace al llegar (los nombres se buscan sin consultar a Mojang).
 - Los JP son personales: no se borran al eliminar una ciudad. En Alpha no hay JP colectivos, así que SYS-03 no es participante de la eliminación de ciudades.
+
+### JP ganados en total (paso 6.0)
+- Además del saldo, cada jugador tiene sus **JP ganados en total** (historial), en la columna `total_earned` de `jp_balances` (migración 2 del módulo; los jugadores ya guardados empiezan en 0). Se cargan, se guardan y se quedan en memoria junto con el saldo.
+- Suben con `add` (la obtención y `/cc jp give`, que sirve para premios); nunca bajan. `spend` no los toca, ni las correcciones de un admin (`take` y `set`). Cambiar solo el total (saldo ya en el máximo) no lanza `JpChanged`.
+- Son lo que mide el requisito de JP para subir de nivel la ciudad (SYS-06, paso 7.1): medir el saldo haría que los jugadores dejaran de gastar JP para no frenar a su ciudad. Como el saldo, solo están en memoria para jugadores cargados; los de ciudadanos activos que no han entrado desde el arranque se leerán de la base de datos en el paso 7.1 (solo cuentan los activos: ver "SYS-06 Progresión").
+- `/cc jp` y `/cc jp <jugador>` muestran el saldo y el total ganado.
 
 ### Requisitos, costes y obtención (pasos 3.2–3.4; decisiones confirmadas)
 - Admins: el modo creativo y el permiso `citycore.admin.jp.bypass` ignoran requisitos y costes. El permiso no se da por defecto, tampoco a los OP: si no, al probar en supervivencia nunca se cobraría.
@@ -340,13 +349,194 @@ Reglas de los cambios de estado:
 - `/cc golems <ciudad> respawn`: hace aparecer los Gólems que faltan y cura a todos. Auditoría `golems.respawn`.
 - `move` y `respawn` se rechazan con la ciudad en eliminación (`city.being-deleted`) o durante un asedio o la vulnerabilidad (`golems.busy`): no deben cambiar el resultado de un asedio.
 
+### Habilidades del Gólem (Fase 2, pasos 9.2 y 9.3): decidido, detalles a acordar con Mardaks
+Cambio respecto a la propuesta de la Fase 2: las habilidades ya no vienen fijas con cada nivel, sino que **cada ciudad las compra** de un catálogo. Explicación para los jugadores en el análisis funcional (SYS-04 §4).
+- **Nivel 1 del Gólem:** sin habilidades especiales (solo el comportamiento de vanilla). La Lentitud deja de venir de serie.
+- **Desde el nivel 2**, cada nivel del Gólem desbloquea habilidades nuevas en el catálogo (se suman a las anteriores) y da más **espacios** (máximo de habilidades a la vez). Espacios provisionales: nivel 1 → 0, nivel 2 → 2, nivel 3 → 4. Para niveles por encima del 3 se decidirá en pruebas si suben de 2 en 2 o se duplican. Propuesta de claves (de Mardaks): `security.golems.levels.<nivel>.ability-slots` y `security.golems.levels.<nivel>.unlocks: [habilidades]`.
+- **Compra:** con el fondo colectivo de la ciudad (`EconomyService.charge`), cualquier ciudadano (como al subir de nivel), nunca durante un asedio, la vulnerabilidad ni la recuperación. Comprueba que la habilidad esté desbloqueada por el nivel del Gólem, que no esté ya comprada y que quede un espacio libre.
+- **Permanente:** cada habilidad comprada ocupa un espacio para siempre; por ahora no se pueden cambiar. `security/` guarda las habilidades compradas de cada ciudad y las borra al eliminarla (su `CityDataParticipant`).
+- **Precio propio de cada habilidad** en `economy.yml`: `costs.golem-abilities.<habilidad>`. Lucho lo añade a `EconomyCosts` (por ejemplo, `golemAbilityCost(habilidad)` → `OptionalLong`; vacío = no se puede comprar) al empezar el 9.3.
+- **Sistema de habilidades reutilizable (9.2):** cada habilidad recibe quién la lanza (`LivingEntity`) y no sabe si es un Gólem o un jugador; lo que la dispara va aparte (el Gólem, por eventos del asedio: al recibir un golpe, con poca vida o cada cierto tiempo; un jugador, en el futuro, con un ítem). Así las habilidades probadas en el Gólem sirven después para un modo de juego con habilidades (SkyWars competitivo) y para la infección.
+- **Reglas de todas:** solo durante un asedio; enfriamiento propio; aviso con sonido o partículas un instante antes; efectos breves, sin muertes instantáneas ni aturdimientos largos; activadas por eventos, nunca revisando entidades en cada tick (las zonas buscan entidades una vez al activarse, o cada cierto tiempo configurable si duran, como el Humo). Las que ponen bloques (muro, fuego) los apuntan y los devuelven a su estado al terminar, también si el servidor se apaga a mitad; no rompen bloques ni regiones protegidas.
+- **Catálogo** (amplio a propósito; no todas se usarán): Lentitud, Empuje en área, Invocación, Señuelos (matarlos no cuenta para el asedio), Desviar proyectiles, Muro (muro temporal de bloques que corta el paso), Humo (nube con ceguera dentro), Destello (ceguera breve a quien mira al Gólem), Onda sísmica (línea en el suelo que lanza o ralentiza), Revelar (los atacantes cercanos brillan a través de las paredes), Zona de fuego (línea de fuego temporal), Curación (de los Gólems secundarios), Torreta (temporal, dispara a los atacantes) y Atracción (tira de un atacante lejano hacia el Gólem).
+- **Pendiente:** qué habilidades entran en la primera tanda, en qué nivel se desbloquea cada una (propuesta: que el nivel 2 ya desbloquee 4 o 5 para elegir 2) y su precio; duración, enfriamiento y fuerza (decisión 4 del flujo).
+
+### Sistema de habilidades (paso 9.2, módulo `ability`)
+Módulo propio (no `core/`), que solo depende de core. Lo usan `security/` (9.3) y `infection/` (11.4) a través de `ability/api/`.
+- **API:** `AbilityService.cast(habilidad, AbilityContext)` → `CastResult` (`CAST`, `ON_COOLDOWN`, `UNKNOWN`, `INVALID_CASTER`); `isReady`, `remainingCooldownMillis`, `clearCooldowns`, `abilityIds`. `AbilityContext`: quien la lanza (`LivingEntity`), objetivo y causa opcionales, la regla de quién es enemigo y la de quién es aliado (por defecto nadie; `withAllies`), que decide quien la dispara. Quien la dispara decide **cuándo**; el sistema pone lo común.
+- **Lanzar:** existe y está configurada → quien la lanza sigue vivo → no está en enfriamiento → empieza el enfriamiento → aviso previo (si `warning` > 0: sonido y partículas sobre quien la lanza, iguales para todas) → efecto tras `warning` (si quien la lanza murió mientras tanto, no pasa nada). Un error en una habilidad se anota en la consola y no afecta a quien la lanzó.
+- **Enfriamientos:** solo en memoria, por lanzador y habilidad (un reinicio los borra). Los terminados se borran cada minuto.
+- **Bloques temporales:** solo en aire o bloques reemplazables (no rompen nada ni entran en regiones de otros por la fuerza); mientras están puestos no se pueden romper, quemar, mover con pistones ni volar con explosiones, y no sueltan objetos. Al terminar vuelven a lo que había (si nadie los cambió). Se apuntan en la tabla `ability_temp_blocks` y se devuelven al arrancar si el servidor se cayó; al apagar se devuelven todos.
+- **Entidades temporales:** marca en su PDC y no se guardan con el chunk; las marcadas que aparezcan sin estar vivas en memoria se borran al cargarse. No sueltan botín ni experiencia y solo persiguen a los enemigos de quien las creó. Su origen es `CUSTOM`, que está en `jp.earning.mob-kill.excluded-spawn-reasons` (no dan JP).
+- **`abilities.yml`** (se recarga con `/cc reload`; con un error se mantienen los valores anteriores): `warning.sound` (clave de sonido), `warning.particle` (partícula simple), `warning.particle-count`, `test-command.target-range`, y en `abilities.<habilidad>`: `cooldown` y `warning` (segundos) más los valores propios. Una habilidad programada que no está en el archivo queda desactivada; una del archivo aún no programada se ignora (las dos se avisan en la consola). Todos los valores son provisionales.
+- **`/cc ability [habilidad]`** (permiso `citycore.admin.ability`): prueba una habilidad sin Gólem; quien lo usa la lanza, el objetivo es la criatura a la que mira y enemigo es cualquier otra criatura viva; no espera el enfriamiento. Sin argumento, lista las disponibles.
+- **Subpasos:** 9.2a base + Lentitud; 9.2b Empuje en área, Humo, Muro, Invocación y Desviar proyectiles; 9.2c el resto del catálogo.
+- **Habilidades programadas** (id en `abilities.yml`: valores propios, además de `cooldown` y `warning`):
+  - Lentitud (`lentitud`: `duration`, `level`): Lentitud al objetivo, si es enemigo.
+  - Empuje en área (`empuje`: `radius`, `strength`, `lift`): aleja a los enemigos cercanos y los levanta un poco; busca entidades una vez.
+  - Humo (`humo`: `radius`, `duration`, `blindness`, `check-every`, `particle`, `puffs`, `puff-particles`, `puff-spread`): semiesfera de humo tan alta como su radio, fija donde se lanzó. No usa la nube de vanilla (es plana). Cada `check-every` pone bocanadas de partículas al azar dentro (el mismo número en cada altura, para que se vea hasta arriba; cada bocanada es un solo paquete con varias partículas que reparte el juego del jugador) y busca una vez a quién hay dentro: ceguera solo a los enemigos, renovada en cada revisión.
+  - Muro (`muro`: `distance`, `width`, `height`, `block`, `duration`): muro temporal entre quien la lanza y su objetivo (o hacia donde mira), ajustado al eje más cercano para que no tenga huecos; nunca en bloques ocupados por una criatura (no encierra a nadie).
+  - Invocación (`invocacion`: `entity`, `count`, `radius`, `duration`): criaturas temporales alrededor que van a por el objetivo; no les hace daño el fuego ni se ven ardiendo (resistencia al fuego invisible mientras duran y `setVisualFire(FALSE)`; en esta versión ni `setShouldBurnInDay` ni cancelar `EntityCombustEvent` evitan el fuego del sol); no desaparecen por distancia (las quita la habilidad).
+  - Desviar proyectiles (`desviar`: `duration`, `speed-multiplier`): escudo temporal; los proyectiles que alcanzan a quien la lanza se cancelan y rebotan hacia atrás con él como tirador (el daño que hagan es suyo).
+  - Señuelos (`senuelos`: `count`, `radius`, `health`, `duration`, `invisibility`): copias quietas (sin IA) del mismo tipo que quien la lanza, con poca vida; quien la lanza se vuelve invisible (`invisibility` 0 = no). Si su tipo no se puede crear (un jugador), no hace nada. Matarlas no debe contar para el asedio: `isAbilityEntity`.
+  - Destello (`destello`: `radius`, `angle`, `duration`, `particle`, `particle-count`): ceguera breve a los enemigos cercanos que miran a quien la lanza (dentro del cono de `angle` grados) y lo tienen a la vista.
+  - Onda sísmica (`onda`: `length`, `width`, `step-every`, `lift`, `slowness`, `slowness-level`, `height`, `particle`, `particles`): avanza por el suelo un bloque cada `step-every` hacia el objetivo (o hacia donde mira); cada paso busca solo alrededor de ese punto; lanza hacia arriba y ralentiza a cada enemigo una sola vez.
+  - Revelar (`revelar`: `radius`, `duration`): efecto Brillo de vanilla a los enemigos cercanos (lo ven todos los jugadores).
+  - Zona de fuego (`fuego`: `length`, `width`, `duration`, `check-every`, `fire`, `height`, `particle`, `puffs`, `puff-particles`, `puff-spread`): línea de llamas de partículas, no bloques de fuego (el fuego de verdad se propaga y quema casas, y `doFireTick` no se puede impedir bloque a bloque); cada `check-every` prende `fire` segundos a los enemigos sobre la línea (una búsqueda por revisión).
+  - Curación (`curacion`: `radius`, `amount`, `include-caster`, `particle`, `particle-count`): cura a los aliados cercanos (regla `isAlly` de `AbilityContext`) y, si `include-caster`, a quien la lanza; nunca por encima de la vida máxima.
+  - Torreta (`torreta`: `duration`, `distance`, `range`, `fire-every`, `arrow-speed`, `damage`): dispensador decorativo (`BlockDisplay`: sin cuerpo, indestructible) al lado de quien la lanza; cada `fire-every` dispara una flecha al enemigo más cercano a la vista (sin bloques en medio). Las flechas son de quien la lanzó, no se pueden recoger y son temporales.
+  - Atracción (`atraccion`: `range`, `strength`, `lift`): tira del objetivo (o del enemigo más cercano a la vista) hacia quien la lanza; la fuerza es `strength` por bloque de distancia, para que caiga cerca venga de donde venga.
+- **Para el 9.3 (Mardaks):** al lanzar, pasar la regla de aliados con `AbilityContext.withAllies(...)` (los Gólems de la misma ciudad), para Curación. `AbilityService.isAbilityEntity(entidad)` dice si una entidad la creó una habilidad. El Gólem de hierro de vanilla ataca solo a los mobs hostiles: debe ignorar las invocaciones de su ciudad (por ejemplo, cancelando su `EntityTargetEvent` hacia ellas).
+
+## SYS-05 Economía
+
+Plan de la Fase 2 en `docs/FLUJO_TRABAJO_FASE2.md` (paso 6). Todo lo que es dinero va en `economy.yml`, que administra el módulo `economy` (los demás piden los precios a `EconomyCosts`).
+
+### Saldos de los jugadores y tesoro (paso 6.2)
+- **El dinero no se crea ni se destruye:** siempre se cumple tesoro + saldos de los jugadores = total emitido (en el 6.3 se suman los fondos de las ciudades). El total emitido solo sube al abrir la cuenta de un jugador nuevo. No existe un comando que fije saldos.
+- Tesoro: una fila en `economy_treasury` (saldo y total emitido). El primer arranque de la economía lo crea con `treasury.base`; después ese valor ya no se usa.
+- Jugador nuevo: la primera vez que entra (o al arrancar, si ya estaba conectado) se abre su cuenta: el tesoro y el total emitido suben `treasury.per-new-player` y el jugador recibe `starting-balance` del tesoro (si no alcanza, lo que quede; el tesoro nunca queda negativo). Aviso `money.welcome`.
+- Saldos (GLICHTCOINS, `long`, nunca negativos) en `economy_balances`. **Todos se cargan en memoria al arrancar** (una consulta; ~100 bytes por jugador): Vault (paso 6.4) consulta y paga a jugadores desconectados desde el hilo principal, y no se puede leer la base de datos ahí. Se guardan con el `AsyncSaver` (solo los que cambian) en la misma transacción que el tesoro.
+- Comprobación del total: recorre todos los saldos, así que solo se hace al arrancar (error en la consola si no cuadra) y con `/cc treasury`.
+- Comandos: `/cc money` (`citycore.money`, todos) muestra tu saldo. Con `citycore.admin.treasury`: `/cc money <jugador>`; `/cc treasury` (tesoro, suma de los jugadores, total emitido y si cuadra); `/cc treasury give <jugador> <cantidad> [motivo]` (premio, del tesoro; falla si no alcanza) y `take` (sanción, al tesoro, sin bajar de 0). Funcionan con jugadores desconectados que tengan cuenta y quedan en la auditoría (`treasury.give` / `treasury.take`).
+- `/pay` entre jugadores: no hay comando propio; desde el paso 6.4 sirve el de cualquier plugin que use Vault (por ejemplo, EssentialsX).
+- `economy.yml` se comprueba entero al arrancar y en cada `/cc reload`; un error al recargar deja los valores anteriores.
+
+### Fondo colectivo de las ciudades (paso 6.3)
+- Los fondos están en el mismo `CoinLedger` que los saldos y el tesoro (tabla `economy_city_funds`, migración 3 del módulo): la regla pasa a ser tesoro + saldos + fondos = total emitido. Una ciudad sin fila tiene 0; el fondo se crea con el primer ingreso.
+- Lo que paga una ciudad (`EconomyService.charge`: expansión, y más adelante subir de nivel y mejorar el Gólem) va del fondo al tesoro, todo o nada (`INSUFFICIENT_FUNDS` si no alcanza). `refund` devuelve del tesoro al fondo.
+- Entradas al fondo: donaciones de sus ciudadanos (`/cc fund deposit <cantidad>`, `citycore.fund`, todos; solo a su propia ciudad), el tesoro con `/cc treasury give-city <ciudad> <cantidad> [motivo]` (admin, auditoría) y, desde el paso 6.5, el impuesto. `/cc treasury take-city` devuelve al tesoro (sin bajar de 0). No se mueve dinero a una ciudad en eliminación.
+- `/cc fund` muestra el fondo de tu ciudad; `/cc info` muestra el fondo de cualquier ciudad; `/cc treasury` suma los fondos en su comprobación.
+- Al eliminar una ciudad, `EconomyDataParticipant` devuelve su fondo al tesoro y borra la fila (el dinero no se destruye).
+- La economía no depende del módulo de ciudades (las ciudades dependen de ella): los comandos piden `CityService` al `ServiceRegistry` en cada uso.
+
+### Vault (paso 6.4)
+- CityCore se registra como proveedor de economía en VaultUnlocked (`net.milkbowl.vault:VaultUnlockedAPI` 2.21, `provided`, repositorio CodeMC; el plugin se llama `Vault`, en `softdepend`). VaultUnlocked no traduce entre su API moderna (`vault2`) y la antigua (Vault 1, la de Residence y muchas tiendas), así que se registran **las dos**, con prioridad máxima (gana a la economía propia de EssentialsX). Si Vault no está, se avisa en la consola y la economía de CityCore funciona igual.
+- Cobros de otros plugins (`withdraw`): del jugador al tesoro, todo o nada. Pagos (`deposit`): del tesoro al jugador; si el tesoro no alcanza, el pago falla. Una venta entre jugadores (cobrar y luego pagar) siempre alcanza: el cobro mete el dinero en el tesoro justo antes. Así ningún plugin crea ni destruye dinero.
+- GLICHTCOINS sin decimales (`fractionalDigits` 0): un cobro con decimales se redondea hacia arriba y un pago hacia abajo; la diferencia queda en el tesoro.
+- Cuentas que crean otros plugins: un jugador que ha entrado alguna vez recibe su cuenta normal (suma al tesoro y saldo inicial, como al entrar); cualquier otra cuenta (bancos de otros plugins, nombres que no son jugadores, que se traducen a un id propio) se crea vacía, sin emitir dinero. No se borran ni renombran cuentas.
+- Una sola moneda (`GLICHTCOINS`); sin bancos ni cuentas compartidas. Nombre y formato de la moneda y errores para otros plugins en `messages.yml` (`currency.*`, `vault.*`, texto plano).
+- Hilos: algunos plugins llaman a Vault fuera del hilo principal; los métodos del `CoinLedger` son `synchronized`. Las sanciones del admin (`take`, `take-city`) comprueban y quitan en un solo paso.
+
+### Venta y compra al Estado (pasos 6.5 y 6.6): en prueba
+- Antes de programar un mercado propio se prueba **ChestShop** con los GLICHTCOINS por Vault: las tiendas del servidor (`Admin Shop`, con la cuenta del servidor de ChestShop vacía) pagan desde el tesoro y cobran para el tesoro, así que el dinero sigue cuadrando. Si basta, estos pasos no se programan o se reducen a lo que falte (por ejemplo, el impuesto al fondo de la ciudad escuchando la venta de ChestShop). Ver `docs/FLUJO_TRABAJO_FASE2.md`.
+
+### GLICHTMINES (paso 6.7)
+- Moneda que se compra con dinero real en la tienda web. Va **aparte** de los GLICHTCOINS: no sale del tesoro, no entra en la comprobación del total, no está en Vault y no se cambia por GLICHTCOINS (normas de Mojang). Pueden crearse sin límite: no intervienen en la economía del servidor. Su uso se define en otra fase; por eso aún no tienen interfaz en `api/`.
+- `PremiumLedger`: saldos (`long`, nunca negativos) en `economy_premium` (migración 4 del módulo), todos en memoria desde el arranque. **Cada cambio se escribe al momento** en el hilo de la base de datos (no por lotes con el `AsyncSaver`): es dinero real y un apagón no debe hacer perder una compra. Si un guardado falla, la consola dice el saldo correcto.
+- `/cc gm` (`citycore.gm`, todos) muestra tu saldo; `/cc gm <jugador>` (`citycore.admin.gm`) el de otro. `/cc gm give <jugador|uuid> <cantidad> [referencia]` (entrega de la tienda web) y `take` (devoluciones y contracargos, sin bajar de 0) **solo desde la consola o RCON**: ni un admin dentro del juego ni un bloque de comandos puede crear GLICHTMINES. Con el UUID se entregan también a quien aún no ha entrado al servidor; con el nombre, solo a jugadores que el servidor ya conoce. Quedan en la auditoría (`gm.give` / `gm.take`, con la referencia, por ejemplo el número de pedido). Si el jugador está conectado recibe el aviso `gm.received`.
+
+## SYS-06 Progresión
+
+Plan en `docs/FLUJO_TRABAJO_FASE2.md` (paso 7). Explicación para los jugadores en el análisis funcional ("SYS-06 — Progresión de ciudad").
+
+### Requisito de JP para subir de nivel: solo cuentan los ciudadanos activos (decidido antes del paso 7.1)
+- Para subir de nivel, además del coste, un porcentaje de los ciudadanos debe tener al menos cierta cantidad de **JP ganados en total** (paso 6.0). Por ejemplo, para el nivel 4, el 35 % de los ciudadanos con 4000 JP o más.
+- **Ese porcentaje se calcula solo sobre los ciudadanos activos:** los que se conectaron en los últimos `cities.inactive-after-days` días (14, `# PROVISIONAL`). La última conexión la guarda Paper (`OfflinePlayer.getLastSeen`); un ciudadano conectado ahora siempre es activo. No hace falta otra tabla.
+- **Por qué:** si contaran todos, los jugadores que dejaron de jugar frenarían a la ciudad para siempre: cuentan en el total pero nunca ganarán JP, y un jugador no puede echar a otro (solo un admin, con `/cc citizen remove`). Ejemplo: 20 ciudadanos, 8 se fueron hace semanas.
+  - Contando a todos: el 35 % de 20 = 7 ciudadanos con 4000 JP.
+  - Contando solo a los activos: el 35 % de 12 = 4,2, redondeado hacia arriba = 5.
+- **Mínimo de 1:** si el nivel pide algún requisito de JP (porcentaje mayor que 0), hace falta siempre **al menos 1 ciudadano activo** que lo cumpla. Así, una ciudad con casi nadie activo no sube sin cumplir nada porque el porcentaje redondeado dé 0.
+- **Rendimiento:** el JP de cada jugador solo está en memoria si se ha conectado desde el arranque. Los activos casi siempre lo están; los JP totales de los que no lo estén se leen de la base de datos en su hilo, solo al comprobar el requisito (al intentar subir o al abrir el menú), no en cada tick.
+
+### Subir de nivel (paso 7.1)
+- Módulo `progression`, que depende de `economy` y `jp`. El módulo `cities` depende de él (nivel para el territorio y la expansión), así que `CityService` y `CitizenshipService` se piden al `ServiceRegistry` en cada uso, como en la economía.
+- `CityLevelServiceImpl` sustituye al stub: niveles en memoria (todos cargados al arrancar), tabla `progression_levels` (una fila por ciudad que cambió de nivel; sin fila = nivel 1), guardado con el `AsyncSaver`. `ProgressionDataParticipant` borra el nivel al eliminar la ciudad.
+- `cities.levels` (`config.yml`): `<nivel>: { jp-requirement: { min-jp, percent }, max-golem-level }` (el Gólem, desde el paso 7.2). El nivel 1 es obligatorio, los niveles van seguidos y el más alto es el máximo. Se lee en cada uso (cambia con `/cc reload`) y se comprueba al arrancar. El coste de cada nivel está en `costs.city-level` de `economy.yml`; un nivel sin coste avisa en la consola al arrancar y no se puede alcanzar.
+- `LevelUpService.levelUp`, en este orden:
+  1. La ciudad existe, no está en eliminación y está Activa.
+  2. Hay nivel siguiente y tiene coste.
+  3. Requisito de JP (sin requisito, no se lee nada). Los ciudadanos activos se calculan en el hilo principal; sus JP ganados en total se piden con `JpService.loadTotalsEarned`, que lee de la base de datos, de una vez y en su hilo, solo los que no están en memoria.
+  4. De vuelta en el hilo principal se repite el paso 1 y se comprueba que el nivel no cambió (`CHANGED`); si se cumple el requisito, se cobra del fondo con `EconomyService.charge` (todo o nada), sube el nivel y se lanza `CityLevelChanged`.
+  - Mientras una ciudad está subiendo se rechaza otro intento, y también `/cc level set` (`IN_PROGRESS`): no se cobra dos veces. Si la lectura de JP falla, es un error y se puede reintentar.
+- Comando temporal hasta el menú (paso 10), `/cc level` (`citycore.level`, todos):
+  - `/cc level [ciudad]`: nivel actual y requisitos del siguiente con su estado (estado de la ciudad, coste y fondo, "N de M ciudadanos activos con X JP"). Sin ciudad, la tuya.
+  - `/cc level up`: sube tu ciudad (solo ciudadanos, solo la suya). Avisa a los ciudadanos conectados (`level.leveled-up`).
+  - `/cc level set <ciudad> <nivel>` (`citycore.admin.level`): fija el nivel sin requisitos ni cobro, entre 1 y el máximo; lanza `CityLevelChanged` y queda en la auditoría (`level.set`). Rechazado si la ciudad está en eliminación.
+  - `up` y `set` no sirven como clave de ciudad en este comando.
+
+### Desbloqueos por nivel (paso 7.2)
+- Tamaño máximo del territorio: `territory.max-size-per-level` con el nivel real (SYS-01, sin cambios).
+- Precio por bloque de la expansión: `costs.expansion-price-per-block` de `economy.yml` (paso 6.1).
+- Nivel máximo del Gólem: `cities.levels.<nivel>.max-golem-level`, entre 1 y el nivel de la ciudad, y no puede bajar al subir de nivel (se comprueba al arrancar). SYS-04 lo lee con `CityLevelService.getMaxGolemLevel(cityId)` (paso 9.1). `/cc level` lo muestra, y también qué nivel del Gólem desbloquea el nivel siguiente.
+
+## Infección (paso 11)
+
+Decidido (decisión 6 del flujo). Dentro de CityCore, módulo `infection/` (de Lucho). Explicación para los jugadores en el análisis funcional ("Infección del mundo"). Todos los números son provisionales y van en `infection.yml` (archivo propio del módulo).
+
+### Aparición (11.1)
+- No se crean mobs: se **transforman** apariciones naturales de vanilla (`CreatureSpawnEvent` con origen `NATURAL`), solo de los mobs y mundos configurados y nunca dentro del territorio de una ciudad. Nunca hay más mobs que en un servidor normal.
+- **Puntuación de amenaza** al aparecer, suma de tres partes por tramos (cada tramo configurable):
+  - Distancia a la ciudad más cercana (rectángulos de `TerritoryService`; pocas ciudades): menos de 300 bloques → 0; 300–1500 → 1; 1500–4000 → 2; más → 3.
+  - Fuerza del jugador más cercano = sus JP ganados en total (ya en memoria para los conectados): menos de 500 → 0; 500–2000 → 1; 2000–5000 → 2; más → 3. La armadura no cuenta por ahora (habría que vigilar cada cambio de equipo).
+  - Jugadores juntos en 32 bloques alrededor del más cercano: 1 → 0; 2 → 1; 3 o más → 2.
+  - Se recorre la lista de jugadores del mundo; nunca se buscan entidades alrededor. Sin jugador en el radio configurado, el mob sale normal.
+- **Tier** según la puntuación, con una tabla de probabilidades:
+
+| Puntos | Normal | Tier 1 | Tier 2 | Tier 3 |
+| --- | --- | --- | --- | --- |
+| 0–1 | 95 % | 5 % | — | — |
+| 2–3 | 70 % | 25 % | 5 % | — |
+| 4–5 | 50 % | 30 % | 15 % | 5 % |
+| 6–8 | 35 % | 30 % | 25 % | 10 % |
+
+- **Tiers** (se ven como los mobs normales; el tier se guarda en el PDC del mob):
+
+| Tier | Nombre | Vida | Efectos | Refuerzos |
+| --- | --- | --- | --- | --- |
+| 1 | Infectado | +25 % | Velocidad I | 20 % de llamar 1 |
+| 2 | Corrompido | +50 % | Velocidad I, Fuerza I | 35 % de llamar 1 o 2 |
+| 3 | Plaga | +100 % | Velocidad I, Fuerza I, Resistencia I | 50 % de llamar 2 o 3 |
+
+- **Implementación (11.1):**
+  - Valores en su propio archivo, `infection.yml` (no en `config.yml`): el evento de aparición es muy frecuente, así que se leen y comprueban de una vez en memoria y `/cc reload` los cambia enteros (con un error, se mantienen los anteriores). Claves: `worlds`, `mobs`, `player-radius`, `threat.city-distance`, `threat.jp-earned`, `threat.group-radius`, `threat.group-size` (listas de límites crecientes: cada límite alcanzado suma 1 punto), `chances.<puntuación mínima>: [tier1, tier2, tier3]` (%, suma 100 como mucho; debe empezar en 0) y `tiers.<1-3>.health-bonus` (%) / `tiers.<1-3>.effects.<efecto>: <nivel>`.
+  - Orden de las comprobaciones, de la más barata a la más cara: origen `NATURAL` → tipo de mob → mundo → jugador más cercano en `player-radius` (lista de jugadores del mundo, sin espectadores ni NPC de otros plugins, marcados con el metadato `NPC`) → fuera de una ciudad → puntuación → tirada.
+  - Distancia a la ciudad: `TerritoryService.distanceToNearestCity(mundo, x, z)` (borde del rectángulo más cercano; vacío si el mundo no tiene ciudades = lo más lejos posible).
+  - Infectado: tier en el PDC (`infection-tier`), vida máxima × (1 + `health-bonus`/100) y llena, efectos infinitos sin partículas. `InfectionService.tierOf(entidad)` (0 = normal) lo usan `jp/` y `reward/` (11.3).
+  - `/cc infection threat | spawn <tier> [mob]` (permiso `citycore.admin.infection`): tu puntuación donde estás, por partes, con sus probabilidades; e infectados de prueba delante de ti.
+### Dado y refuerzos (11.2)
+- Una sola tirada por mob, en su primer combate con un jugador (marcada en el PDC). Los refuerzos no tiran (sin reacciones en cadena).
+- Topes configurables: refuerzos por tirada, infectados en un radio y enfriamiento por zona o jugador.
+- Los refuerzos aparecen en un sitio válido, nunca dentro de una ciudad, y desaparecen si se quedan sin objetivo.
+
+- **Implementación (11.2):**
+  - El primer combate se detecta con `EntityDamageByEntityEvent` (en `MONITOR`) en los dos sentidos; quien causa el daño es el de `DamageSource.getCausingEntity` (con una flecha, quien la disparó). La tirada queda marcada en el PDC (`infection-rolled`); los refuerzos llevan `infection-reinforcement` y nunca tiran. `InfectionService.isReinforcement(entidad)` para el 11.3.
+  - Orden: enfriamiento del jugador → tirada (`reinforcements.calls.<tier>`: `chance`, `min`, `max`; tope `max-per-roll`) → única búsqueda de entidades, los infectados en `nearby-radius` (tope `max-infected-nearby`) → sitios.
+  - Los refuerzos son del mismo tipo que quien llama, del tier `reinforcements.tier` (decidido: 1, configurable; 0 = mobs normales), van a por el jugador y aparecen con origen `CUSTOM` (sin JP normal por matarlos). Sitio: al azar entre `min-distance` y `max-distance`, suelo sólido y dos bloques libres en `height-range` hacia arriba y abajo, chunk cargado y fuera de las ciudades; `spawn-attempts` intentos por refuerzo. Al llegar suena `sound`.
+  - Enfriamiento por jugador (decidido: no por zona), `player-cooldown`, en memoria.
+  - No se guardan con el chunk (`setPersistent(false)`); los que queden marcados se borran al cargarse. Cada `check-every` (leído al arrancar) se revisan y desaparecen los que llevan `lost-target-time` sin objetivo; al apagar se quitan todos.
+
+### Recompensas (11.3)
+- JP al matar un infectado, como mucho 2 (tier 1 → 1, tier 2 → 1–2, tier 3 → 2); los refuerzos, como mucho 1. Configurable, con el enfriamiento de JP que ya existe. Los infectados y los refuerzos no dan además el JP normal de `jp.earning.mob-kill` (cambio en `jp/`).
+- Drops extra configurables por tier: cada línea con ítem, probabilidad y cantidad. El ítem puede ser de Minecraft o un ítem personalizado de `items.yml` (paso 8.1, de Mardaks; hasta entonces esas líneas se saltan con un aviso en la consola). Los refuerzos no sueltan drops extra.
+
+- **Implementación (11.3):** las recompensas no son de la infección sino de SYS-07 (ver "Recompensas (SYS-07)"). La infección solo dice qué es cada mob (`InfectionService.tierOf` / `isReinforcement`); `jp/` no da el JP normal de `jp.earning.mob-kill` a los infectados ni a los refuerzos (pregunta a `InfectionService` en cada uso con `services.find`, porque `infection` depende de `jp`).
+
+### Habilidades de los infectados (11.4)
+- Después del 9.2: los tiers 2 y 3 pueden usar habilidades del catálogo (por ejemplo, Destello o Atracción). Sirve también para probar las habilidades.
+
+## Recompensas (SYS-07)
+
+Decidido. Módulo `reward/` (de Lucho), de la Fase 2. Explicación para los jugadores en el análisis funcional ("SYS-07 — Recompensas"). Es el "sistema de recompensas" que SYS-04 dejaba para el futuro; también recibe las misiones y recompensas que SYS-01 §7 y la regla R16 atribuían a SYS-06.
+
+- Regla: los demás sistemas solo dicen qué pasó (con su API o sus eventos); SYS-07 decide la recompensa y se la pide a quien la administra (los JP a SYS-03 con `JpEarningService`, el dinero a SYS-05 más adelante). Ningún otro módulo reparte recompensas.
+- Valores en su propio archivo, `rewards.yml` (recargable con `/cc reload`; con un error se mantienen los anteriores). Todos provisionales.
+- Depende de core, jp e infection. Sin tablas: los JP los guarda SYS-03.
+- **Infección (sección `infection`):**
+  - JP: `infection.jp.<1-3>` e `infection.jp.reinforcement` (`min`, `max`), sorteados al matar. Se suman con `JpEarningService.earnFixed(jugador, "mob-kill", cantidad, motivo)`: sin dado ni tramo y con el enfriamiento de `jp.earning.mob-kill.cooldown` (compartido con el JP normal). Aviso en la barra de acción `reward.infection-jp`.
+  - Drops: `infection.drops.<1-3>` (líneas `item`, `chance` en %, `min`, `max`), en `HIGH`; nunca a los refuerzos. Las líneas `custom:<id>` se saltan, con un aviso en la consola al cargar, hasta que existan los ítems de `items.yml` (paso 8.1).
+  - Solo si mató un jugador que no está en creativo (`InfectionRewardListener`; el JP en `MONITOR`).
+- `JpEarningService` (nuevo en `jp/api/`, lo registra `jp` al activarse, implementado por `JpEarningEngine`): JP fijos con el enfriamiento de una actividad de `jp.earning`, para que ningún módulo sume JP saltándose el antiexploit.
+- Pendiente (no implementar aún): recompensas de asedio (victoria, derrota, saqueo), misiones, recompensas por nivel de ciudad.
+
 ## Contratos entre módulos
 
 - `CityService`: `getCity(id)`, `getCityByKey(key)`, `getCityByPlayer(uuid)`, `getCities()`, `getState(id)`, `setState(id, state, cause)`, `getCapacity()`, `countCitizens(id)`, `canAcceptCitizens(id)`. La expansión no está en la API: solo la usa `/cc expand`, dentro del propio módulo (`ExpansionService`).
 - `TerritoryService` (parte de SYS-01): `getTerritory(cityId)` y `getCityAt(world, x, z)`.
-- `EconomyService` (stub): `getBalance(cityId)`, `charge(cityId, amount, reason)` → `OK | INSUFFICIENT_FUNDS | ERROR`, `refund(cityId, amount)`. En Alpha todo cobro da `OK` y se anota en la consola; el saldo es 0. Los montos son enteros (`long`) de GLICHTCOINS.
-- `CityLevelService` (stub): `getLevel(cityId)`; evento `CityLevelChanged`. En Alpha todas las ciudades están en nivel 1 y el evento no se lanza.
-- `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
+- `EconomyService` (fondo colectivo de las ciudades; real desde el paso 6.3, `CityFundService`): `getBalance(cityId)`, `charge(cityId, amount, reason)` → `OK | INSUFFICIENT_FUNDS | ERROR` (del fondo al tesoro, todo o nada), `refund(cityId, amount)` (del tesoro al fondo). Los montos son enteros (`long`) de GLICHTCOINS.
+- `EconomyCosts` (paso 6.1): `expansionPricePerBlock(cityLevel)` (si el nivel no está en la tabla, el más alto definido por debajo; el nivel 1 es obligatorio), `cityLevelCost(targetLevel)` y `golemLevelCost(targetLevel)` → `OptionalLong` (vacío = ese nivel no existe, no se puede subir). Lee la sección `costs` de `economy.yml` una vez al arrancar y en cada `/cc reload`, comprobada y en memoria: cada consulta es buscar en un mapa. Un error al recargar deja los costes anteriores.
+- `CityLevelService` (real desde el paso 7.1, `CityLevelServiceImpl`): `getLevel(cityId)` (1 si nunca subió); `getMaxGolemLevel(cityId)` (desde el paso 7.2, método `default`: hasta qué nivel se puede mejorar el Gólem según el nivel de la ciudad); evento `CityLevelChanged` (ciudad, nivel anterior y nuevo), lanzado al subir de nivel y cuando un admin lo fija. Subir de nivel no está en la API: solo lo usa `/cc level`, dentro del propio módulo.
+- `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `getTotalEarned(uuid)` (desde el paso 6.0), `loadTotalsEarned(uuids)` → `CompletableFuture<Map<UUID, Long>>` (desde el paso 7.1: también de jugadores no cargados, leídos de la base de datos en su hilo), `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
 - `CitizenshipService` (amplía `CitizenLookup`): `getCityOf(uuid)`, `countCitizens(cityId)`, `getCitizens(cityId)`, `hasHadCity(uuid)`; eventos `CitizenJoined` y `CitizenRemoved` (jugador, ciudad y motivo). Asignar y quitar ciudad no está en la API.
 - `SiegeService`: `isUnderSiege(cityId)`; eventos `SiegeStarted` (ciudad, primer atacante), `SiegeEnded` (ciudad, `Result`: `ATTACKERS_WIN | DEFENDERS_WIN`) y `SiegeCancelled` (ciudad, motivo).
 - `CityRegionAdapter` (módulo `region`; antes `ResidenceAdapter`): `createRegion(cityId, bounds)`, `resizeRegion(cityId, bounds)`, `deleteRegion(cityId)`, `setProtection(cityId, enabled)`, `hasRegion(cityId)` (para verificar la eliminación), `addMember(cityId, playerId)` y `removeMember(cityId, playerId)` (paso 4.5, métodos `default`). Se llaman en el hilo principal y devuelven `true` si la operación se hizo. `RegionBounds` (mundo, `minX`, `maxX`, `minZ`, `maxZ`, con `contains` e `intersects`) es propio de las integraciones, que no dependen de cities.
@@ -376,6 +566,8 @@ Reglas de los cambios de estado:
 | `cities.max-cities` | Número máximo de ciudades | 4 (provisional) |
 | `cities.capacity` | Capacidad máxima de ciudadanos de cada ciudad (la misma para todas) | 20 (provisional) |
 | `cities.deletion-timeout` | Segundos que se espera a cada módulo al eliminar una ciudad | 30 (provisional) |
+| `cities.inactive-after-days` | Días sin conectarse a partir de los cuales un ciudadano no cuenta para el requisito de JP de nivel | 14 (provisional) |
+| `cities.levels` | Niveles de ciudad: `<nivel>: { jp-requirement: { min-jp, percent }, max-golem-level }`; nivel 1 obligatorio, seguidos; Gólem entre 1 y el nivel, sin bajar | 1: sin requisito, Gólem 1; 2: 25 % con 500, Gólem 2; 3: 30 % con 1500, Gólem 3 (provisional) |
 | `territory.initial-width` / `initial-length` | Tamaño inicial del territorio | [definir] |
 | `territory.max-size-per-level` | Ancho y largo máximos por nivel | [definir] |
 | `territory.min-distance` | Distancia mínima entre territorios | 0 |
@@ -385,7 +577,6 @@ Reglas de los cambios de estado:
 | `region.siege-open-flags` | Flags de WorldGuard que se ponen en `allow` para todos en la región de la ciudad durante el saqueo | build, interact, chest-access, use (provisional) |
 | `residence.protection-flags` | Flags de Residence que se abren (TRUE) en las casas de los jugadores de la ciudad durante el saqueo; al terminar recuperan su valor original | build, destroy, use, container (provisional) |
 | `expansion.max-per-command` | Máximo de bloques por `/cc expand` | [definir] |
-| `expansion.price-per-block` | Precio por bloque de superficie nueva | 8 (provisional) |
 | `jp.notice-cooldown` | Segundos entre avisos de "no tienes JP" a un mismo jugador | 3 (provisional) |
 | `jp.mining.<grupo>` | Bloques (`blocks`), requisito mínimo (`require`) y coste por bloque (`cost`) de cada grupo de minerales | valores provisionales |
 | `jp.items.<grupo>` | Objetos (`items`), requisito para fabricar, equipar y usar (`require`) y coste por unidad fabricada (`craft-cost`) | valores provisionales |
@@ -405,6 +596,17 @@ Reglas de los cambios de estado:
 | `security.golems.secondary-count` | Gólems secundarios por ciudad | 2 (provisional) |
 | `security.golems.secondary-radius` | Distancia de los secundarios al spawn de la ciudad | 6 (provisional) |
 | `security.golems.leash-radius` | Distancia a su sitio a partir de la cual un Gólem vuelve teletransportado | 16 (provisional) |
+
+Claves de `economy.yml` (todo lo que es dinero, desde el paso 6.1):
+
+| Clave | Significado | Valor |
+| --- | --- | --- |
+| `costs.expansion-price-per-block` | Precio por bloque de superficie nueva, por nivel de ciudad (nivel 1 obligatorio; admite decimales) | 1: 8, 2: 7, 3: 6 (provisional) |
+| `costs.city-level` | Coste de subir la ciudad a cada nivel (entero) | 2: 27 000, 3: 80 000 (provisional) |
+| `costs.golem-level` | Coste de mejorar el Gólem a cada nivel (entero) | 2: 13 500, 3: 40 000 (provisional) |
+| `treasury.base` | Dinero con el que arranca el tesoro (solo el primer arranque de la economía) | 1 000 000 (provisional) |
+| `treasury.per-new-player` | Se suma al tesoro y al dinero total la primera vez que entra cada jugador | 20 000 (provisional) |
+| `starting-balance` | Saldo inicial de cada jugador nuevo, sacado del tesoro | 500 (provisional) |
 
 ## Fuera de alcance en Alpha
 

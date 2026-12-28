@@ -5,7 +5,7 @@ api-version: '26.3'
 
 # Opcionales: si están instalados, arrancan antes que CITYCORE.
 # WorldGuard (con WorldEdit) protege el territorio de cada ciudad; Residence, las casas de los jugadores.
-softdepend: [WorldGuard, Residence]
+softdepend: [WorldGuard, Residence, Vault]
 
 description: Modular city management system.
 author: Mineglicht
@@ -28,6 +28,18 @@ permissions:
   citycore.jp:
     description: Ver tu saldo de JP con /cc jp.
     default: true
+  citycore.money:
+    description: Ver tu saldo de GLICHTCOINS con /cc money.
+    default: true
+  citycore.fund:
+    description: Ver el fondo de tu ciudad y donarle GLICHTCOINS con /cc fund.
+    default: true
+  citycore.gm:
+    description: Ver tu saldo de GLICHTMINES con /cc gm.
+    default: true
+  citycore.level:
+    description: Ver el nivel de una ciudad y subir la tuya con /cc level.
+    default: true
   citycore.siege:
     description: Ver el estado del asedio de una ciudad con /cc siege.
     default: true
@@ -46,6 +58,11 @@ permissions:
       citycore.admin.citizen: true
       citycore.admin.golems: true
       citycore.admin.residence: true
+      citycore.admin.treasury: true
+      citycore.admin.gm: true
+      citycore.admin.level: true
+      citycore.admin.ability: true
+      citycore.admin.infection: true
   citycore.admin.reload:
     description: Recargar config.yml con /cc reload.
     default: op
@@ -78,6 +95,21 @@ permissions:
     default: op
   citycore.admin.residence:
     description: Crear, ampliar y alquilar regiones de Residence en cualquier sitio (fuera de las ciudades o en una ciudad ajena).
+    default: op
+  citycore.admin.treasury:
+    description: Ver el tesoro y el saldo de cualquier jugador, y mover GLICHTCOINS entre el tesoro y un jugador o el fondo de una ciudad con /cc treasury.
+    default: op
+  citycore.admin.gm:
+    description: Ver el saldo de GLICHTMINES de cualquier jugador con /cc gm <jugador> (entregar y retirar es solo desde la consola).
+    default: op
+  citycore.admin.level:
+    description: Fijar el nivel de una ciudad con /cc level set, sin requisitos ni cobro.
+    default: op
+  citycore.admin.ability:
+    description: Probar las habilidades del catálogo con /cc ability.
+    default: op
+  citycore.admin.infection:
+    description: Ver la amenaza de infección y crear infectados de prueba con /cc infection.
     default: op
   # Nadie lo tiene por defecto (tampoco los OP): si no, al probar en supervivencia nunca se cobraría.
   # El modo creativo ya ignora requisitos y costes.
