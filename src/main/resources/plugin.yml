@@ -43,6 +43,9 @@ permissions:
   citycore.siege:
     description: Ver el estado del asedio de una ciudad con /cc siege.
     default: true
+  citycore.golem:
+    description: Ver el nivel del Gólem de una ciudad y mejorar el de la tuya con /cc golem.
+    default: true
   citycore.admin.*:
     description: Todas las operaciones de administración de CityCore.
     default: op
@@ -57,6 +60,7 @@ permissions:
       citycore.admin.jp: true
       citycore.admin.citizen: true
       citycore.admin.golems: true
+      citycore.admin.golem: true
       citycore.admin.residence: true
       citycore.admin.treasury: true
       citycore.admin.gm: true
@@ -92,6 +96,9 @@ permissions:
     default: op
   citycore.admin.golems:
     description: Listar, recolocar y reponer los Gólems de una ciudad con /cc golems.
+    default: op
+  citycore.admin.golem:
+    description: Fijar el nivel del Gólem de una ciudad sin coste con /cc golem set.
     default: op
   citycore.admin.residence:
     description: Crear, ampliar y alquilar regiones de Residence en cualquier sitio (fuera de las ciudades o en una ciudad ajena).

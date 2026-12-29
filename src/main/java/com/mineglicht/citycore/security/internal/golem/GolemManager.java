@@ -13,7 +13,7 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.function.DoubleSupplier;
-import java.util.function.IntSupplier;
+import java.util.function.Function;
 import java.util.logging.Logger;
 
 import org.bukkit.Location;
@@ -43,7 +43,11 @@ import com.mineglicht.citycore.security.internal.golem.GolemRepository.Row;
 /**
  * Los Gólems de cada ciudad (paso 5.2). Todo en el hilo principal.
  *
- * - Se crean los que falten al crear una ciudad y al arrancar (nunca se borran los que sobran).
+ * - Se crean los que falten al crear una ciudad y al arrancar (nunca se borran los que sobran,
+ *   salvo si un admin baja el nivel del Gólem: applyLevel).
+ * - La vida y el número de secundarios dependen del nivel del Gólem de cada ciudad (paso 9.1).
+ *   Un Gólem con la vida máxima de otro nivel se ajusta en proporción al cambiar de nivel
+ *   o al cargarse su chunk.
  * - Correa: cada segundo, el que esté lejos de su sitio vuelve a él (solo los de chunks cargados).
  * - Solo reciben daño de jugadores; el resto (mobs, lava, caídas...) se cancela.
  * - Si uno muere, reaparece en su sitio, salvo que el asedio lo retenga (setRespawnHold, paso 5.4).
@@ -59,7 +63,8 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
     private final CityService cities;
     private final Server server;
     private final Logger logger;
-    private final IntSupplier secondaryCount;
+    /** Valores del nivel actual del Gólem de cada ciudad (vida y secundarios). */
+    private final Function<UUID, GolemLevels.Stats> stats;
     private final DoubleSupplier secondaryRadius;
     private final DoubleSupplier leashRadius;
 
@@ -77,16 +82,17 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
 
     /**
      * @param factory y server solo se usan con el servidor en marcha (en las pruebas pueden ser null)
+     * @param stats   valores del nivel actual del Gólem de una ciudad (GolemLevelManager.stats)
      */
     public GolemManager(GolemRepository repository, GolemFactory factory, CityService cities, Server server,
-                        Logger logger, IntSupplier secondaryCount, DoubleSupplier secondaryRadius,
+                        Logger logger, Function<UUID, GolemLevels.Stats> stats, DoubleSupplier secondaryRadius,
                         DoubleSupplier leashRadius) {
         this.repository = repository;
         this.factory = factory;
         this.cities = cities;
         this.server = server;
         this.logger = logger;
-        this.secondaryCount = secondaryCount;
+        this.stats = stats;
         this.secondaryRadius = secondaryRadius;
         this.leashRadius = leashRadius;
     }
@@ -198,7 +204,7 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
                     + "' no está cargado.");
             return;
         }
-        int count = secondaryCount.getAsInt();
+        int count = stats.apply(city.id()).secondaryCount();
         List<Integer> missing = missingSlots(slotsOf(city.id()), count);
         if (missing.isEmpty()) {
             return;
@@ -224,7 +230,8 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
     private void spawnAt(Row row, String cityName) {
         World world = server.getWorld(row.home().world());
         Optional<LivingEntity> entity = world == null ? Optional.empty()
-                : factory.spawn(row.cityId(), cityName, row.slot(), toLocation(world, row.home()));
+                : factory.spawn(row.cityId(), cityName, row.slot(), toLocation(world, row.home()),
+                        stats.apply(row.cityId()).health(row.slot()));
         if (entity.isPresent()) {
             set(row.withEntity(entity.get().getUniqueId()));
             warned.remove(row.key());
@@ -315,7 +322,7 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
     public int move(City city, Location center) {
         World world = center.getWorld();
         Set<Integer> slots = new TreeSet<>(slotsOf(city.id()));
-        slots.addAll(missingSlots(slots, secondaryCount.getAsInt()));
+        slots.addAll(missingSlots(slots, stats.apply(city.id()).secondaryCount()));
         List<Integer> secondaries = slots.stream().filter(slot -> slot != GolemFactory.MAIN_SLOT).toList();
         Map<Integer, GolemFactory.Point> homes = layout(center.getX(), center.getZ(), secondaries,
                 secondaryRadius.getAsDouble());
@@ -370,6 +377,85 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
         return created;
     }
 
+    // ---------------------------------------------------------------- nivel del Gólem (paso 9.1)
+
+    /**
+     * Aplica el nivel actual del Gólem de una ciudad (ya guardado en GolemLevelManager):
+     * - si sobran secundarios (un admin bajó el nivel), se quitan;
+     * - los secundarios se recolocan en círculo alrededor del principal, con los nuevos
+     *   (así quedan repartidos por igual), igual que /cc golems move;
+     * - los vivos y cargados ajustan su vida máxima en proporción. Los de chunks sin
+     *   cargar se ajustan al cargarse (syncHealth desde checkLoaded).
+     */
+    public void applyLevel(City city, int level) {
+        int count = stats.apply(city.id()).secondaryCount();
+        for (int slot : slotsOf(city.id())) {
+            if (slot > count) {
+                forgetSlot(new Key(city.id(), slot));
+            }
+        }
+        Row main = golems.get(new Key(city.id(), GolemFactory.MAIN_SLOT));
+        CityLocation center = main != null ? main.home() : city.spawn();
+        World world = server.getWorld(center.world());
+        if (world == null) {
+            logger.warning("No se pueden recolocar los Gólems de " + city.name() + " (nivel " + level
+                    + "): el mundo '" + center.world() + "' no está cargado.");
+            return;
+        }
+        move(city, toLocation(world, center));
+        for (int slot : slotsOf(city.id())) {
+            Row row = golems.get(new Key(city.id(), slot));
+            if (row.entityId() != null && server.getEntity(row.entityId()) instanceof LivingEntity living
+                    && living.isValid()) {
+                syncHealth(living, row.key());
+            }
+        }
+        logger.info("Nivel " + level + " del Gólem aplicado en " + city.name() + ": " + count + " secundarios.");
+    }
+
+    /** Quita un Gólem que sobra: su fila (se borra al guardar) y su entidad si está cargada. */
+    private void forgetSlot(Key key) {
+        Row row = golems.remove(key);
+        if (row == null) {
+            return;
+        }
+        if (row.entityId() != null) {
+            byEntity.remove(row.entityId());
+            Entity entity = server.getEntity(row.entityId());
+            if (entity != null) {
+                entity.remove(); // si su chunk no está cargado, se borra al cargarse (ya no tiene fila)
+            }
+        }
+        warned.remove(key);
+        dirty.add(key);
+    }
+
+    /**
+     * Pone la vida máxima del nivel actual a un Gólem que tenga otra, conservando la
+     * proporción de vida (un Gólem al 50 % queda al 50 % de su nueva vida máxima).
+     */
+    private void syncHealth(LivingEntity living, Key key) {
+        AttributeInstance maxHealth = living.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHealth == null) {
+            return;
+        }
+        double target = stats.apply(key.cityId()).health(key.slot());
+        if (maxHealth.getBaseValue() == target) {
+            return;
+        }
+        double oldMax = maxHealth.getValue();
+        maxHealth.setBaseValue(target);
+        living.setHealth(scaledHealth(living.getHealth(), oldMax, maxHealth.getValue()));
+    }
+
+    /** Vida que conserva la proporción al pasar de oldMax a newMax de vida máxima (nunca más que newMax). */
+    static double scaledHealth(double health, double oldMax, double newMax) {
+        if (oldMax <= 0) {
+            return newMax;
+        }
+        return Math.min(newMax, health / oldMax * newMax);
+    }
+
     /** Al arrancar: revisa los Gólems de los chunks que ya están cargados. */
     public void scanLoaded() {
         for (World world : server.getWorlds()) {
@@ -418,7 +504,10 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
         return new Location(world, position.x(), position.y(), position.z());
     }
 
-    /** Borra un Gólem marcado que no es el que apunta su fila (ciudad eliminada o duplicado). */
+    /**
+     * Borra un Gólem marcado que no es el que apunta su fila (ciudad eliminada, duplicado
+     * o secundario que sobra). Si es el bueno, le ajusta la vida al nivel actual.
+     */
     private void checkLoaded(Entity entity) {
         Optional<GolemFactory.Tag> tag = factory.tagOf(entity);
         if (tag.isEmpty()) {
@@ -427,6 +516,8 @@ public class GolemManager implements Listener, AsyncSaver.SaveParticipant {
         Row row = golems.get(new Key(tag.get().cityId(), tag.get().slot()));
         if (row == null || !entity.getUniqueId().equals(row.entityId())) {
             entity.remove();
+        } else if (entity instanceof LivingEntity living) {
+            syncHealth(living, row.key());
         }
     }
 

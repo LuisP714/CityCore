@@ -51,7 +51,10 @@ public class GolemRepository implements Repository<GolemRepository.Row> {
 
     public static final String MODULE_ID = "security";
 
-    /** Nunca modificar una migración ya publicada. */
+    /**
+     * Migraciones de todo el módulo security, en orden. Nunca modificar una ya publicada.
+     * 1: security_golems. 2: security_golem_levels (paso 9.1, ver GolemLevelRepository).
+     */
     public static final List<SqlAction> MIGRATIONS = List.of(
             MigrationRunner.sql(
                     "CREATE TABLE security_golems ("
@@ -62,7 +65,11 @@ public class GolemRepository implements Repository<GolemRepository.Row> {
                             + "x REAL NOT NULL, "
                             + "y REAL NOT NULL, "
                             + "z REAL NOT NULL, "
-                            + "PRIMARY KEY (city_id, slot))"));
+                            + "PRIMARY KEY (city_id, slot))"),
+            MigrationRunner.sql(
+                    "CREATE TABLE security_golem_levels ("
+                            + "city_id TEXT PRIMARY KEY, "
+                            + "level INTEGER NOT NULL CHECK (level >= 1))"));
 
     @Override
     public List<Row> loadAll(Connection connection) throws SQLException {
