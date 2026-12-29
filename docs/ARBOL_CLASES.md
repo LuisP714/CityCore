@@ -145,6 +145,14 @@ com.mineglicht.citycore
 │       ├── RewardSettings                rewards.yml leído y comprobado (inmutable; se cambia entero)
 │       └── InfectionRewardListener       al matar un infectado: JP (JpEarningService) y drops extra por tier (no los refuerzos)
 │
+├── items/                                SYS-08 (número provisional) Ítems personalizados (paso 8.1)
+│   ├── api/ CustomItems                  crear un ítem por su id y reconocerlo (marca PDC)
+│   └── internal/
+│       ├── ItemsModule                   solo depende de core; carga items.yml, lo apunta en ReloadRegistry y registra CustomItems en onLoad
+│       ├── ItemCatalog                   items.yml leído y comprobado (inmutable; se cambia entero)
+│       ├── ItemFactory                   crea el ítem (material, item_model, nombre, lore, id en el PDC); es el CustomItems
+│       └── commands/ GiveCommand        /cc give <ítem> [cantidad] [jugador] (admin)
+│
 ├── citizenship/                          SYS-02
 │   ├── api/ CitizenshipService (amplía CitizenLookup), events/ CitizenJoined, CitizenRemoved
 │   └── internal/
