@@ -59,7 +59,7 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 | jp (SYS-03) | Saldo, obtención, requisitos y costes de JP | core |
 | cities (SYS-01) | Ciudades, estados, capacidad, territorio, expansión | core, economy, progression, region |
 | citizenship (SYS-02) | Ciudadanía, GUI de selección, fase inicial | core, cities, jp, region (miembros de la región, paso 4.5) |
-| security (SYS-04) | Gólems, asedios, vulnerabilidad, recuperación | core, cities, region, residence |
+| security (SYS-04) | Gólems y su nivel, asedios, vulnerabilidad, recuperación | core, cities, region, residence, economy y progression (nivel del Gólem, paso 9.1) |
 | economy (SYS-05) | Costes (`economy.yml`), saldos de los jugadores, tesoro y fondo colectivo de las ciudades | core |
 | progression (SYS-06) | Nivel de ciudad y subida de nivel (paso 7.1) | core, economy, jp |
 | ability | Sistema de habilidades (paso 9.2): enfriamiento, aviso previo, efecto, bloques y entidades temporales | core |
