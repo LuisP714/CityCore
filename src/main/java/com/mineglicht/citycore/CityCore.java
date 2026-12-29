@@ -23,6 +23,7 @@ import com.mineglicht.citycore.core.storage.MigrationRunner;
 import com.mineglicht.citycore.core.timer.PersistentTimerService;
 import com.mineglicht.citycore.economy.internal.EconomyModule;
 import com.mineglicht.citycore.infection.internal.InfectionModule;
+import com.mineglicht.citycore.items.internal.ItemsModule;
 import com.mineglicht.citycore.integration.region.RegionModule;
 import com.mineglicht.citycore.integration.residence.ResidenceModule;
 import com.mineglicht.citycore.jp.internal.JpModule;
@@ -128,6 +129,8 @@ public final class CityCore extends JavaPlugin {
             // Infección del mundo (paso 11). Depende de cities y jp.
             moduleManager.registerModule(new InfectionModule(services, getLogger(), this));
             moduleManager.registerModule(new RewardModule(services, getLogger(), this));
+            // Ítems personalizados (SYS-08 provisional, paso 8.1): items.yml y /cc give. Solo depende de core.
+            moduleManager.registerModule(new ItemsModule(services, getLogger(), this));
             //         >>>>><<<<
 
             moduleManager.enableModules(); //INICIALIZAR LOS MODULOS REGISTRADOS

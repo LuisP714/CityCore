@@ -67,6 +67,7 @@ permissions:
       citycore.admin.level: true
       citycore.admin.ability: true
       citycore.admin.infection: true
+      citycore.admin.give: true
   citycore.admin.reload:
     description: Recargar config.yml con /cc reload.
     default: op
@@ -117,6 +118,9 @@ permissions:
     default: op
   citycore.admin.infection:
     description: Ver la amenaza de infección y crear infectados de prueba con /cc infection.
+    default: op
+  citycore.admin.give:
+    description: Entregar ítems personalizados de items.yml con /cc give.
     default: op
   # Nadie lo tiene por defecto (tampoco los OP): si no, al probar en supervivencia nunca se cobraría.
   # El modo creativo ya ignora requisitos y costes.

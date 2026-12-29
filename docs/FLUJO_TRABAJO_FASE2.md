@@ -63,7 +63,7 @@ Rama `feature/progression`. Reglas en la propuesta, §3.
 
 Rama `feature/items`. Reglas en la propuesta, §7.
 
-- [ ] **8.1 Ítems.** Módulo `items/`, `items.yml` (id, ítem base, `item_model`, nombre, lore), marca PDC para reconocerlos y `/cc give <ítem>`. Una `api/` para que otros módulos creen y reconozcan ítems.
+- [x] **8.1 Ítems.** *(Hecho: `CustomItems` en `items/api/` (`create`, `idOf`, `ids`), `items.yml` recargable con un ítem `prueba` para el 8.2, `/cc give <ítem> [cantidad] [jugador]`; número SYS-08 provisional, decisión 7 pendiente.)* Módulo `items/`, `items.yml` (id, ítem base, `item_model`, nombre, lore), marca PDC para reconocerlos y `/cc give <ítem>`. Una `api/` para que otros módulos creen y reconozcan ítems.
 - [ ] **8.2 Resource pack.** Carpeta `resourcepack/` versionada, `pack_format` de 26.3, pack obligatorio, un ítem de prueba de punta a punta. Desde aquí se puede hacer el paso 9.4.
 - [ ] **8.3 Bloques personalizados.** Antes, cerrar la decisión 5 de la propuesta (bloque de nota o *item display* + barrera, y quién hace texturas y modelos).
 
@@ -126,7 +126,7 @@ Rama `feature/infection`. Reglas en la especificación, "Infección (paso 11)" (
 | 4. Duración, enfriamiento y fuerza de las habilidades | 9.3 (valores provisionales) |
 | 5. Técnica del bloque de menú y quién hace texturas y modelos | 8.3 |
 | 6. Infección dentro de CityCore o con MythicMobs; tiers; JP de los refuerzos | **Decidido:** dentro de CityCore; tiers 1 a 3 y puntuación de amenaza en la especificación ("Infección"); JP como mucho 2 (refuerzos 1); drops configurables |
-| 7. Números de sistema de los módulos nuevos | 8.1 |
+| 7. Números de sistema de los módulos nuevos | 8.1 (propuesta de Mardaks: SYS-08 Ítems, SYS-09 Menú de ciudad; pendiente de confirmar con Lucho. Se usa SYS-08 como provisional) |
 | Nueva: cobro por Vault que no se puede pagar | 6.4 |
 | 8. Habilidades del Gólem: primera tanda del catálogo, nivel en que se desbloquea cada una y precio de cada una | 9.3 |
 

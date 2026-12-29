@@ -79,6 +79,7 @@ help:
     citizen: "Consulta, asigna o quita la ciudad de un jugador"
     siege: "Estado del asedio de una ciudad"
     golems: "Lista, recoloca o repone los Gólems de una ciudad"
+    give: "Entrega un ítem personalizado de items.yml"
     golem: "Nivel del Gólem de la ciudad y mejorarlo"
 
 # /cc reload: <file> (messages.yml, config.yml, economy.yml…), <error>
@@ -568,3 +569,17 @@ reward:
 pvp:
   # En la action bar, al atacar a un jugador dentro de una ciudad En recuperación: <city>
   recovering: "<red><city> está En recuperación: no hay PvP en su territorio."
+
+# /cc give: ítems personalizados de items.yml (SYS-08 provisional, paso 8.1)
+give:
+  # <item>, <items> (los que hay)
+  unknown-item: "<prefix><dark_purple>No existe el ítem '<light_purple><item></light_purple>' en items.yml. Hay: <light_purple><items>"
+  # <player>
+  player-offline: "<prefix><dark_purple><light_purple><player></light_purple> no está conectado."
+  need-player: "<prefix><dark_purple>Desde la consola indica el jugador: <light_purple>/cc give \\<ítem> \\<cantidad> \\<jugador>"
+  # <max>
+  invalid-amount: "<prefix><dark_purple>La cantidad debe ser un número de <light_purple>1</light_purple> a <light_purple><max></light_purple>."
+  # <amount>, <item>, <player>
+  given: "<prefix><light_purple>Entregados <aqua><amount></aqua> × <aqua><item></aqua> a <aqua><player></aqua>."
+  # <amount>: lo que no cabía en el inventario
+  dropped: "<dark_gray>  » <light_purple><aqua><amount></aqua> no cabían en el inventario y cayeron a sus pies."

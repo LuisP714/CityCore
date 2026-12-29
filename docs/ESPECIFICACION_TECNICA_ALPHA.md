@@ -65,6 +65,7 @@ Plugin Paper modular de ciudades, ciudadanía, JP y asedios. Este documento es l
 | ability | Sistema de habilidades (paso 9.2): enfriamiento, aviso previo, efecto, bloques y entidades temporales | core |
 | infection | Infección del mundo (paso 11): apariciones naturales infectadas según la amenaza | core, cities, jp |
 | reward (SYS-07) | Recompensas (`rewards.yml`): qué se gana por cada logro; por ahora, matar infectados | core, jp, infection |
+| items (SYS-08, número pendiente de confirmar: decisión 7) | Ítems personalizados (`items.yml`): crearlos y reconocerlos, `/cc give` (paso 8.1) | core |
 | integration/region | CityRegionAdapter: región de cada ciudad (WorldGuard) | core |
 | integration/residence | CityResidences: regiones de Residence de los jugadores dentro de las ciudades | core, cities |
 
@@ -540,6 +541,16 @@ Decidido. Módulo `reward/` (de Lucho), de la Fase 2. Explicación para los juga
 - `JpEarningService` (nuevo en `jp/api/`, lo registra `jp` al activarse, implementado por `JpEarningEngine`): JP fijos con el enfriamiento de una actividad de `jp.earning`, para que ningún módulo sume JP saltándose el antiexploit.
 - Pendiente (no implementar aún): recompensas de asedio (victoria, derrota, saqueo), misiones, recompensas por nivel de ciudad.
 
+## Ítems personalizados (SYS-08; paso 8.1)
+
+Módulo `items/` (de Mardaks), de la Fase 2. **Número de sistema provisional:** SYS-08 es la propuesta de Mardaks (y SYS-09 para el menú de ciudad); pendiente de confirmar con Lucho (decisión 7 del flujo). Reglas en la propuesta de la Fase 2, §7.
+- Solo depende de core. Sin tablas: los ítems viven en los inventarios.
+- **`items.yml`** (archivo propio, recargable con `/cc reload`; con un error se mantienen los ítems anteriores), sección `items.<id>`: `material` (ítem base de Minecraft: comportamiento y tamaño de pila), `model` (opcional, `item_model` del resource pack, `namespace:ruta`; sin él se ve como el ítem base), `name` y `lore` (opcional) en MiniMessage, sin cursiva salvo que el texto la pida. Los ids solo llevan minúsculas sin tildes, números, `_` y `-`, para servir tal cual en `custom:<id>`. Incluye un ítem `prueba` (`citycore:prueba`) para probar el resource pack de punta a punta (8.2).
+- **Reconocimiento:** cada ítem lleva su id en el PDC (`citycore:item-id`), nunca se reconoce por el nombre (se puede renombrar en el yunque). Un ítem ya entregado conserva su nombre y aspecto aunque cambie `items.yml`.
+- **Qué hace cada ítem y cómo se consigue** lo programa el sistema que lo usa; este módulo solo los crea y los reconoce.
+- **`/cc give <ítem> [cantidad] [jugador]`** (permiso `citycore.admin.give`, op): sin jugador, a quien lo escribe (desde la consola es obligatorio); cantidad de 1 a un inventario lleno de ese ítem; lo que no cabe cae a los pies. Auditoría `give`. Mensajes `give.*`.
+- Pendiente: que `reward/` use `CustomItems` para las líneas `custom:<id>` de `rewards.yml` (código de Lucho; se le avisa o se propone en un PR aparte).
+
 ## Contratos entre módulos
 
 - `CityService`: `getCity(id)`, `getCityByKey(key)`, `getCityByPlayer(uuid)`, `getCities()`, `getState(id)`, `setState(id, state, cause)`, `getCapacity()`, `countCitizens(id)`, `canAcceptCitizens(id)`. La expansión no está en la API: solo la usa `/cc expand`, dentro del propio módulo (`ExpansionService`).
@@ -547,6 +558,7 @@ Decidido. Módulo `reward/` (de Lucho), de la Fase 2. Explicación para los juga
 - `EconomyService` (fondo colectivo de las ciudades; real desde el paso 6.3, `CityFundService`): `getBalance(cityId)`, `charge(cityId, amount, reason)` → `OK | INSUFFICIENT_FUNDS | ERROR` (del fondo al tesoro, todo o nada), `refund(cityId, amount)` (del tesoro al fondo). Los montos son enteros (`long`) de GLICHTCOINS.
 - `EconomyCosts` (paso 6.1): `expansionPricePerBlock(cityLevel)` (si el nivel no está en la tabla, el más alto definido por debajo; el nivel 1 es obligatorio), `cityLevelCost(targetLevel)` y `golemLevelCost(targetLevel)` → `OptionalLong` (vacío = ese nivel no existe, no se puede subir). Lee la sección `costs` de `economy.yml` una vez al arrancar y en cada `/cc reload`, comprobada y en memoria: cada consulta es buscar en un mapa. Un error al recargar deja los costes anteriores.
 - `CityLevelService` (real desde el paso 7.1, `CityLevelServiceImpl`): `getLevel(cityId)` (1 si nunca subió); `getMaxGolemLevel(cityId)` (desde el paso 7.2, método `default`: hasta qué nivel se puede mejorar el Gólem según el nivel de la ciudad); evento `CityLevelChanged` (ciudad, nivel anterior y nuevo), lanzado al subir de nivel y cuando un admin lo fija. Subir de nivel no está en la API: solo lo usa `/cc level`, dentro del propio módulo.
+- `CustomItems` (módulo `items`, paso 8.1; registrado en `onLoad`): `create(id, cantidad)` → `Optional<ItemStack>` (vacío si el id no está en `items.yml`; cantidad de 1 al tamaño de pila del ítem base), `idOf(ItemStack)` → `Optional<String>` (vacío si es un ítem normal), `ids()` (orden alfabético).
 - `JpService`: `isLoaded(uuid)`, `getBalance(uuid)`, `getTotalEarned(uuid)` (desde el paso 6.0), `loadTotalsEarned(uuids)` → `CompletableFuture<Map<UUID, Long>>` (desde el paso 7.1: también de jugadores no cargados, leídos de la base de datos en su hilo), `meets(uuid, requirement)`, `add(uuid, amount, reason)`, `spend(uuid, amount, reason)` → `OK | INSUFFICIENT`; evento `JpChanged`.
 - `CitizenshipService` (amplía `CitizenLookup`): `getCityOf(uuid)`, `countCitizens(cityId)`, `getCitizens(cityId)`, `hasHadCity(uuid)`; eventos `CitizenJoined` y `CitizenRemoved` (jugador, ciudad y motivo). Asignar y quitar ciudad no está en la API.
 - `GolemLevelService` (paso 9.1): `getLevel(cityId)` (1 si nunca mejoró), `check(cityId)` y `upgrade(cityId)` → `GolemUpgrade` (`level`, `nextLevel`, `cost`, `maxAllowed`, `blocker`: `CITY_NOT_FOUND | BEING_DELETED | MAX_LEVEL | CITY_LEVEL_TOO_LOW | NO_COST | NOT_ACTIVE | INSUFFICIENT_FUNDS | ERROR`, null si se puede o si se mejoró).

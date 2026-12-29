@@ -1,0 +1,24 @@
+# Ítems personalizados (SYS-08, número provisional; paso 8.1).
+# Cada ítem se entrega con /cc give <id> [cantidad] [jugador] y lo reconocen los demás
+# sistemas por una marca interna (no por el nombre: renombrarlo en el yunque no lo cambia).
+# Qué hace cada ítem y cómo se consigue lo programa el sistema que lo usa.
+# En rewards.yml se usan como custom:<id>.
+# Se recarga con /cc reload: si algo está mal, se avisa y se mantienen los ítems anteriores.
+#
+# Cada ítem:
+#   <id>:        minúsculas sin tildes, números, _ y -
+#     material:  ítem base de Minecraft (PAPER, STICK...): su comportamiento y tamaño de pila
+#     model:     (opcional) item_model del resource pack, namespace:ruta (citycore:llave).
+#                Sin él, se ve como el ítem base. El modelo debe existir en el pack (paso 8.2).
+#     name:      nombre en MiniMessage (sin cursiva salvo que la pidas con <italic>)
+#     lore:      (opcional) líneas de descripción en MiniMessage
+
+items:
+  # Ítem de prueba de punta a punta para el resource pack (paso 8.2). PROVISIONAL
+  prueba:
+    material: PAPER
+    model: citycore:prueba
+    name: "<gold>Ítem de prueba"
+    lore:
+      - "<gray>Comprueba que el resource pack"
+      - "<gray>de CityCore se ha cargado."
