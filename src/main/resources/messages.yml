@@ -79,6 +79,7 @@ help:
     citizen: "Consulta, asigna o quita la ciudad de un jugador"
     siege: "Estado del asedio de una ciudad"
     golems: "Lista, recoloca o repone los Gólems de una ciudad"
+    golem: "Nivel del Gólem de la ciudad y mejorarlo"
 
 # /cc reload: <file> (messages.yml, config.yml, economy.yml…), <error>
 reload:
@@ -493,6 +494,44 @@ golems:
   # <city>, <count>
   moved: "<prefix><light_purple>Gólems de <aqua><city></aqua> recolocados alrededor de tu posición (<aqua><count></aqua>)."
   respawned: "<prefix><light_purple>Gólems de <aqua><city></aqua>: <aqua><count></aqua> repuestos y los vivos curados."
+
+# /cc golem: nivel del Gólem de las ciudades (paso 9.1; temporal hasta el menú de ciudad)
+golem-level:
+  not-citizen: "<prefix><dark_purple>No perteneces a ninguna ciudad. Usa <light_purple>/cc golem \\<ciudad></light_purple> para ver otra."
+  # <city>, <level>, <max>
+  status: "<prefix><light_purple>Gólem de <aqua><city></aqua>: nivel <aqua><level></aqua> de <aqua><max></aqua>."
+  # <main>, <count>, <secondary> (vida del principal, secundarios y su vida)
+  stats: "<dark_gray>  » <light_purple>Guardián con <aqua><main></aqua> de vida y <aqua><count></aqua> secundarios con <aqua><secondary></aqua>"
+  # <allowed> (hasta qué nivel deja mejorarlo el nivel de la ciudad)
+  allowed: "<dark_gray>  » <light_purple>El nivel de la ciudad permite el Gólem hasta el nivel <aqua><allowed></aqua>"
+  at-max: "<dark_gray>  » <light_purple>El Gólem ya está en el nivel máximo."
+  # <level>
+  next: "<dark_gray>  » <light_purple>Para mejorar al nivel <aqua><level></aqua>:"
+  # <main>, <count>, <secondary>
+  next-stats: "<dark_gray>    ★ <light_purple>Guardián con <aqua><main></aqua> de vida y <aqua><count></aqua> secundarios con <aqua><secondary></aqua>"
+  # <cost>, <fund>
+  cost-ok: "<dark_gray>    ✔ <light_purple>Coste <aqua><cost> GC</aqua> del fondo (hay <aqua><fund> GC</aqua>)"
+  can-upgrade: "<dark_gray>    ✔ <light_purple>Se puede mejorar: usa <aqua>/cc golem up</aqua>"
+  blocked:
+    # <allowed>
+    city-level: "<dark_gray>    ✘ <dark_purple>La ciudad debe subir de nivel antes (ahora permite hasta el <light_purple><allowed></light_purple>)"
+    # <level>
+    no-cost: "<dark_gray>    ✘ <dark_purple>El nivel <light_purple><level></light_purple> no tiene coste configurado: aún no se puede mejorar."
+    # <state>
+    not-active: "<dark_gray>    ✘ <dark_purple>La ciudad debe estar Activa (ahora: <light_purple><state></light_purple>)"
+    # <cost>, <fund>
+    funds: "<dark_gray>    ✘ <dark_purple>El fondo no alcanza: cuesta <light_purple><cost> GC</light_purple> y hay <light_purple><fund> GC</light_purple>"
+  # Antes del motivo, al fallar /cc golem up: <city>
+  cannot: "<prefix><dark_purple>No se puede mejorar el Gólem de <light_purple><city></light_purple>:"
+  error: "<prefix><dark_purple>No se pudo mejorar el Gólem por un error interno; no se cobró nada."
+  # A los ciudadanos conectados: <player>, <city>, <level>, <cost>
+  upgraded: "<prefix><light_purple><aqua><player></aqua> mejoró el Gólem de <aqua><city></aqua> al nivel <aqua><level></aqua> (<aqua><cost> GC</aqua> del fondo)."
+  # /cc golem set: <city>, <level>
+  set: "<prefix><light_purple>Gólem de <aqua><city></aqua> fijado en el nivel <aqua><level></aqua>."
+  # <city>
+  busy: "<prefix><dark_purple><light_purple><city></light_purple> tiene un asedio o una vulnerabilidad en curso: no se puede cambiar el nivel de su Gólem."
+  # <max>
+  invalid-level: "<prefix><dark_purple>El nivel debe estar entre <light_purple>1</light_purple> y <light_purple><max></light_purple> (lo que permite la ciudad)."
 
 # Habilidades (paso 9.2), /cc ability
 ability:

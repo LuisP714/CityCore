@@ -30,6 +30,11 @@ public class FakeCities implements CityService {
         return id;
     }
 
+    /** Marca la ciudad como en eliminación (para las pruebas). */
+    public void markPendingDeletion(UUID cityId) {
+        cities.computeIfPresent(cityId, (id, city) -> city.withPendingDeletion(true));
+    }
+
     @Override
     public Optional<City> getCity(UUID cityId) {
         return Optional.ofNullable(cities.get(cityId));
