@@ -177,16 +177,20 @@ com.mineglicht.citycore
 │                      EarningListener (minería, cosecha, mobs), DistanceTracker (distancia, cada segundo)
 │
 └── security/                             SYS-04
-    ├── api/ SiegeService, events/ SiegeStarted, SiegeEnded (con el enum Result), SiegeCancelled
+    ├── api/ SiegeService, GolemLevelService (nivel del Gólem, paso 9.1), GolemUpgrade (estado de la mejora y Blocker),
+    │        events/ SiegeStarted, SiegeEnded (con el enum Result), SiegeCancelled
     └── internal/
-        ├── SecurityModule                depende de cities, region y residence; comprueba las duraciones siege.*
+        ├── SecurityModule                depende de cities, region, residence, economy y progression; comprueba las duraciones siege.*
         ├── golem/ GolemManager (crear los que faltan, correa, solo daño de jugadores, reaparecer, huérfanos),
         │          GolemFactory (entidad con PDC, tipo y vida de config, círculo de secundarios),
-        │          GolemRepository (tabla security_golems), GolemDataParticipant (al eliminar la ciudad)
+        │          GolemRepository (tabla security_golems; migraciones del módulo), GolemDataParticipant (al eliminar la ciudad),
+        │          GolemLevels (security.golems.levels: vida y secundarios por nivel), GolemLevelRepository (tabla security_golem_levels),
+        │          GolemLevelManager (nivel de cada ciudad, mejorar con el fondo; es el GolemLevelService)
         ├── siege/ SiegeManager (empieza y termina el asedio, temporizador, eventos y avisos),
         │          SiegeStateMachine (asedios en curso, un solo final), AttackListener (qué golpe de jugador cuenta: decide())
         ├── commands/ SiegeCommand (/cc siege [ciudad]: fase y tiempo restante),
-        │          GolemCommand (/cc golems <ciudad> [move | respawn]: lista, recolocar y reaparecer)
+        │          GolemCommand (/cc golems <ciudad> [move | respawn]: lista, recolocar y reaparecer),
+        │          GolemLevelCommand (/cc golem [ciudad] | up | set: nivel del Gólem; temporal hasta el menú)
         ├── VulnerabilityService          región y casas abiertas tras ganar los atacantes (se restauran después); el principal espera
         ├── RecoveryService               cooldown según quién gane
         └── PvpBlockListener              PvP bloqueado si la víctima o el atacante están en una ciudad En recuperación

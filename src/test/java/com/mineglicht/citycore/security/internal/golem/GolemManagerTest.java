@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -53,7 +54,8 @@ class GolemManagerTest {
 
     /** Sin fábrica ni servidor: solo los datos. */
     private GolemManager newManager() {
-        GolemManager manager = new GolemManager(repository, null, null, null, LOGGER, () -> 2, () -> 6, () -> 16);
+        GolemManager manager = new GolemManager(repository, null, null, null, LOGGER,
+                cityId -> new GolemLevels.Stats(200, 2, 80), () -> 6, () -> 16);
         saver = new AsyncSaver(database, LOGGER, Runnable::run);
         saver.register("security", manager);
         return manager;
@@ -140,7 +142,10 @@ class GolemManagerTest {
         saver.saveNow().join();
 
         List<UUID> removed = new ArrayList<>();
-        GolemDataParticipant participant = new GolemDataParticipant(golems, removed::add, cityId -> { });
+        // Solo se usan remove y has: el resto de piezas no hace falta.
+        GolemLevelManager levels = new GolemLevelManager(new GolemLevelRepository(), null, null,
+                cityId -> 1, level -> OptionalLong.empty(), null, LOGGER);
+        GolemDataParticipant participant = new GolemDataParticipant(golems, levels, removed::add, cityId -> { });
         assertFalse(participant.verify(LUGO).join());
         participant.deleteCityData(LUGO).join();
 
@@ -149,6 +154,14 @@ class GolemManagerTest {
         GolemManager reloaded = reload();
         assertEquals(0, reloaded.count(LUGO));
         assertEquals(1, reloaded.count(FRESNO)); // las demás ciudades no se tocan
+    }
+
+    @Test
+    void alCambiarLaVidaMaximaSeConservaLaProporcion() {
+        assertEquals(150, GolemManager.scaledHealth(100, 200, 300), 1e-9, "50 % de 200 → 50 % de 300");
+        assertEquals(300, GolemManager.scaledHealth(200, 200, 300), 1e-9, "Lleno sigue lleno");
+        assertEquals(80, GolemManager.scaledHealth(100, 100, 80), 1e-9, "Al bajar, también lleno");
+        assertEquals(40, GolemManager.scaledHealth(60, 120, 80), 1e-9);
     }
 
     @Test

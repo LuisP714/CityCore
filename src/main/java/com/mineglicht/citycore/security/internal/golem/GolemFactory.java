@@ -29,6 +29,7 @@ import com.mineglicht.citycore.core.message.MessageService;
  *
  * El tipo de entidad sale de config.yml (security.golems.main-entity y
  * secondary-entity; por defecto IRON_GOLEM), para poder cambiarlo sin tocar el código.
+ * La vida depende del nivel del Gólem de la ciudad (paso 9.1): la decide quien lo crea.
  */
 public class GolemFactory {
 
@@ -59,13 +60,13 @@ public class GolemFactory {
      * Crea el Gólem número {@code slot} de una ciudad en esa posición.
      * Todo se configura antes de añadirlo al mundo (nadie lo ve a medio preparar).
      *
+     * @param health vida máxima, según el nivel del Gólem de la ciudad
      * @return la entidad, o vacío si otro plugin impidió que apareciera
      */
-    public Optional<LivingEntity> spawn(UUID cityId, String cityName, int slot, Location at) {
+    public Optional<LivingEntity> spawn(UUID cityId, String cityName, int slot, Location at, double health) {
         boolean main = slot == MAIN_SLOT;
-        String kind = main ? "main" : "secondary"; // claves security.golems.main-* o secondary-*
+        String kind = main ? "main" : "secondary"; // claves security.golems.main-entity o secondary-entity
         EntityType type = entityType(config, "security.golems." + kind + "-entity");
-        double health = positive(config, "security.golems." + kind + "-health");
         Class<? extends LivingEntity> entityClass = type.getEntityClass().asSubclass(LivingEntity.class);
 
         LivingEntity entity = at.getWorld().spawn(at, entityClass, golem -> {
@@ -139,23 +140,14 @@ public class GolemFactory {
         return value;
     }
 
-    /** Cuántos secundarios tiene cada ciudad (0 o más). */
-    public static int secondaryCount(ConfigManager config) {
-        int value = config.getInt("security.golems.secondary-count");
-        if (value < 0) {
-            throw new IllegalStateException("La clave 'security.golems.secondary-count' de config.yml debe ser 0 o más.");
-        }
-        return value;
-    }
-
-    /** Comprueba todas las claves de security.golems (al arrancar, para ver los errores enseguida). */
+    /**
+     * Comprueba las claves comunes de security.golems (al arrancar, para ver los errores
+     * enseguida). Las de cada nivel las comprueba GolemLevels.
+     */
     public static void validate(ConfigManager config) {
         entityType(config, "security.golems.main-entity");
         entityType(config, "security.golems.secondary-entity");
-        positive(config, "security.golems.main-health");
-        positive(config, "security.golems.secondary-health");
         positive(config, "security.golems.secondary-radius");
         positive(config, "security.golems.leash-radius");
-        secondaryCount(config);
     }
 }

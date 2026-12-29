@@ -241,12 +241,19 @@ security:
     # (por ejemplo, el WARDEN se entierra solo si no detecta nada): probarlos antes.
     main-entity: IRON_GOLEM
     secondary-entity: IRON_GOLEM
-    # Vida máxima (en medios corazones: 200 = 100 corazones).
-    main-health: 200             # PROVISIONAL
-    secondary-health: 100        # PROVISIONAL
-    # Gólems secundarios de cada ciudad, repartidos en círculo alrededor del spawn.
-    # Subirlo crea los que falten al reiniciar; bajarlo no borra los que ya existen.
-    secondary-count: 2           # PROVISIONAL
+    # Valores de cada nivel del Gólem de la ciudad (paso 9.1). El nivel 1 es obligatorio y
+    # los niveles van seguidos; el más alto es el máximo. El coste de cada mejora está en
+    # costs.golem-level de economy.yml, y el nivel de la ciudad limita hasta dónde se mejora
+    # (cities.levels.<nivel>.max-golem-level).
+    #   main-health / secondary-health: vida máxima (en medios corazones: 200 = 100 corazones).
+    #     Al mejorar, la vida conserva su proporción (un Gólem al 50 % queda al 50 %).
+    #   secondary-count: Gólems secundarios, repartidos en círculo alrededor del principal.
+    #     Subirlo aquí crea los que falten al reiniciar; bajarlo no borra los que ya existen
+    #     (solo se quitan si un admin baja el nivel con /cc golem set).
+    levels:                      # PROVISIONAL
+      1: { main-health: 200, secondary-count: 2, secondary-health: 80 }
+      2: { main-health: 300, secondary-count: 3, secondary-health: 100 }
+      3: { main-health: 420, secondary-count: 4, secondary-health: 120 }
     # Distancia en bloques del círculo de secundarios al spawn.
     secondary-radius: 6          # PROVISIONAL
     # Si un Gólem se aleja más de estos bloques de su sitio, vuelve teletransportado.
